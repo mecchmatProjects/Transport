@@ -2,10 +2,14 @@ package transport.cli;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import transport.exception.TransportException;
+import transport.exception.ValidationException;
 import transport.repository.LoadError;
 import transport.repository.json.JsonStorage;
+import transport.reporting.ReportPeriod;
 
 /** Точка входу: перевірка даних і демо-сценарії зрізів. */
 public final class Main {
@@ -32,6 +36,7 @@ public final class Main {
             System.exit(1);
           }
         }
+        case "reports" -> new ReportsDemo(dataDir, out, period(args)).run();
         default -> usage(out);
       }
     } catch (TransportException e) {
@@ -58,11 +63,25 @@ public final class Main {
     return storage;
   }
 
+  // reports [dataDir] [from [to]]: без дат усі рейси, з однією датою один день
+  static ReportPeriod period(String[] args) {
+    try {
+      if (args.length <= 2) {
+        return ReportPeriod.all();
+      }
+      LocalDate from = LocalDate.parse(args[2]);
+      return new ReportPeriod(from, args.length > 3 ? LocalDate.parse(args[3]) : from);
+    } catch (DateTimeParseException e) {
+      throw new ValidationException("date must look like 2026-12-01: " + e.getParsedString());
+    }
+  }
+
   private static void usage(PrintStream out) {
     out.println("Usage:");
     out.println("  check [dataDir]          load data and list invalid records");
     out.println("  tickets-demo [dataDir]   sell and cancel tickets on a demo trip");
     out.println("  demo [dataDir]           slice 1: edge cases 1-8 with a summary table");
     out.println("  luggage-demo [dataDir]   register and cancel luggage, cases 14-18 with a table");
+    out.println("  reports [dataDir] [from [to]]  sales and luggage reports by trip date");
   }
 }
