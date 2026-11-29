@@ -86,7 +86,12 @@ public class Ticket {
     return status;
   }
 
+  // Лише SOLD: такий квиток можна скасувати чи прив'язати до нього багаж
   public boolean isActive() {
+    return status == TicketStatus.SOLD;
+  }
+
+  public boolean occupiesSeat() {
     return status.occupiesSeat();
   }
 

@@ -11,7 +11,8 @@ public enum TicketStatus implements Transitional<TicketStatus> {
     return this == SOLD && (next == CANCELLED || next == USED);
   }
 
+  // Рейс лишається SCHEDULED, тож використаний квиток місце не звільняє, як і прибулий багаж
   public boolean occupiesSeat() {
-    return this == SOLD;
+    return this != CANCELLED;
   }
 }
