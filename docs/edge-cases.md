@@ -44,10 +44,10 @@
 | 9 | Рейс через північ | Правильна тривалість, без хибного конфлікту | Прибуття переходить на наступну дату; перетин і розворот рахуються через північ | `TripTest.overnightTripEndsNextDay`, `ConflictCheckerTest.nightTripOverlapsNextDay`, `turnaroundAfterNightTrip`, `afterNightTripBusIsNotBackInDepot` |
 | 10 | Розворот рівно мінімальний / на 1 хв менше | OK / `TURNAROUND` | 10:30 без конфлікту, 10:29 `TURNAROUND` (розворот 30 хв) | `ConflictCheckerTest.secondTrip [exact turnaround]`, `[short turnaround]` |
 | 11 | Автобус у `MAINTENANCE` | `BUS_UNAVAILABLE` | `BUS_UNAVAILABLE` | `ConflictCheckerTest.busInMaintenance` |
-| 12 | Рейсів більше, ніж автобусів | Не падає, список непокритих рейсів | — | — |
-| 13 | 0 рейсів або 0 автобусів | Порожній розклад, без винятку | — | — |
+| 12 | Рейсів більше, ніж автобусів | Не падає, список непокритих рейсів | 3 рейси на 2 автобуси: два покриті, третій в `unassignedDemandIds`, `metrics.unassigned() = 1`. Рейс, що не підходить жодному автобусу за місткістю, теж лишається непокритим. Першими покриваються важливіші рейси | `GreedyOptimizerTest.notEnoughBusesLeavesTripsUnassigned`, `tooManyPassengersForEveryBus`, `importantTripGoesFirst` |
+| 13 | 0 рейсів або 0 автобусів | Порожній розклад, без винятку | 0 рейсів: розклад порожній, автобусів 0, завантаження 0. 0 автобусів: усі рейси непокриті | `GreedyOptimizerTest.noTripsGiveEmptySchedule`, `noBusesLeaveAllTripsUnassigned` |
 
-Випадки 12 і 13 перевіряються на рівні оптимізатора (Greedy, Local Search). Рядки заповнюються разом із PR оптимізатора.
+Випадки 12 і 13 перевіряються на рівні оптимізатора, зараз для Greedy. Для Local Search ті самі випадки додаються разом з його PR.
 
 ## 3. Прийняті рішення
 
