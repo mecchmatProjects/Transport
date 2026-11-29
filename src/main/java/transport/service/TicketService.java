@@ -116,7 +116,7 @@ public class TicketService {
     Trip trip = trips.getById(tripId);
     Route route = trip.getRoute();
     int[] load = new int[route.segments().size()];
-    for (Ticket t : activeTickets(tripId)) {
+    for (Ticket t : occupyingTickets(tripId)) {
       // Квиток з містами поза маршрутом не можна віднести до ділянок, тож пропускаємо
       rangeOf(route, t).ifPresent(range -> {
         for (int s = range[0]; s < range[1]; s++) {
@@ -174,7 +174,7 @@ public class TicketService {
   private boolean[] takenSeats(Leg leg) {
     boolean[] taken = new boolean[leg.bus.getSeats() + 1];
     Route route = leg.trip.getRoute();
-    for (Ticket t : activeTickets(leg.trip.getId())) {
+    for (Ticket t : occupyingTickets(leg.trip.getId())) {
       // Битий квиток займає місце на всьому рейсі, щоб не продати його двічі
       boolean overlaps = rangeOf(route, t)
           .map(range -> range[0] < leg.toIndex && leg.fromIndex < range[1])
@@ -213,8 +213,8 @@ public class TicketService {
     return ticket;
   }
 
-  private List<Ticket> activeTickets(String tripId) {
-    return tickets.findAll(t -> t.getTripId().equals(tripId) && t.isActive());
+  private List<Ticket> occupyingTickets(String tripId) {
+    return tickets.findAll(t -> t.getTripId().equals(tripId) && t.occupiesSeat());
   }
 
   // Номер виду T1-001; скасовані квитки лишаються в сховищі, тому номер не повторюється

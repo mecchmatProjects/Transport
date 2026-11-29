@@ -158,6 +158,33 @@ class TicketServiceTest {
         .isInstanceOf(InvalidStatusTransitionException.class);
   }
 
+  // Рев'ю PR #21, п. 2: пасажир сів, рейс ще SCHEDULED, тож місце лишається зайнятим
+  @Test
+  void usedTicketKeepsSeat() {
+    service.sell("T1", IVAN, "KYIV", "RIVNE", 1);
+    service.sell("T1", OLHA, "KYIV", "RIVNE", 2);
+    service.markUsed("T1-001");
+
+    assertThat(service.availableSeats("T1", "KYIV", "RIVNE")).isZero();
+    assertThat(service.passengersBySegment("T1")).containsExactly(2, 2, 0);
+    assertThatThrownBy(() -> service.sell("T1", PETRO, "KYIV", "RIVNE", 1))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("taken");
+    assertThatThrownBy(() -> service.sell("T1", PETRO, "ZHYTOMYR", "RIVNE"))
+        .isInstanceOf(NoSeatsAvailableException.class);
+  }
+
+  @Test
+  void cancelAllForTripSkipsUsedTickets() {
+    service.sell("T1", IVAN, "KYIV", "RIVNE");
+    service.sell("T1", OLHA, "KYIV", "RIVNE");
+    service.markUsed("T1-001");
+
+    assertThat(service.cancelAllForTrip("T1")).isEqualTo(1);
+    assertThat(service.get("T1-001").getStatus()).isEqualTo(TicketStatus.USED);
+    assertThat(service.get("T1-002").getStatus()).isEqualTo(TicketStatus.CANCELLED);
+  }
+
   @Test
   void sellsOnlyForScheduledTripWithBus() {
     f.tripService.create(f.trip("T2", LocalTime.of(16, 0)));

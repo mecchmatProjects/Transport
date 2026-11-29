@@ -4,12 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static transport.service.ServiceFixture.DATE;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import transport.exception.ValidationException;
 import transport.model.Bus;
 import transport.model.BusStatus;
+import transport.model.Contact;
+import transport.model.Passenger;
+import transport.model.Shipment;
+import transport.model.Ticket;
 import transport.model.TimeWindow;
 import transport.model.Trip;
 import transport.model.TripStatus;
@@ -99,5 +105,73 @@ class BusServiceTest {
     service.activeTripsOf("AA1234").get(0).changeStatus(TripStatus.CANCELLED);
 
     assertThat(service.activeTripsOf("AA1234")).extracting(Trip::getId).containsExactly("T1");
+  }
+
+  // Рев'ю PR #21, п. 1: update не має зменшувати автобус нижче вже проданого
+  @Test
+  void updateRejectsFewerSeatsThanSold() {
+    tripOnAa1234("T1");
+    sellOn("TK1", "KYIV", "RIVNE", 1);
+    sellOn("TK2", "KYIV", "RIVNE", 2);
+
+    assertThatThrownBy(() -> service.update(new Bus("AA1234", "Setra", 1, 1500, "KYIV")))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("seats");
+    assertThat(service.get("AA1234").getSeats()).isEqualTo(52);
+    assertThat(service.update(new Bus("AA1234", "Setra", 2, 1500, "KYIV")).getSeats())
+        .isEqualTo(2);
+  }
+
+  @Test
+  void updateRejectsLessLuggageCapacityThanRegistered() {
+    tripOnAa1234("T1");
+    shipmentOn("S1", 800);
+
+    assertThatThrownBy(() -> service.update(new Bus("AA1234", "Setra", 52, 799.9, "KYIV")))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("luggage");
+    assertThat(service.get("AA1234").getLuggageCapacityKg()).isEqualTo(1500);
+    assertThat(service.update(new Bus("AA1234", "Setra", 52, 800, "KYIV"))
+        .getLuggageCapacityKg()).isEqualTo(800);
+  }
+
+  @Test
+  void updateRejectsSeatBeyondSmallerBus() {
+    tripOnAa1234("T1");
+    sellOn("TK1", "KYIV", "RIVNE", 40);
+
+    assertThatThrownBy(() -> service.update(new Bus("AA1234", "Setra", 39, 1500, "KYIV")))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("seat 40");
+  }
+
+  // Скасований рейс уже нічого не везе, тож автобус можна зменшити
+  @Test
+  void updateIgnoresCancelledTrips() {
+    tripOnAa1234("T1");
+    sellOn("TK1", "KYIV", "RIVNE", 1);
+    sellOn("TK2", "KYIV", "RIVNE", 2);
+    shipmentOn("S1", 800);
+    f.tripService.cancel("T1");
+
+    Bus smaller = service.update(new Bus("AA1234", "Setra", 1, 5, "KYIV"));
+
+    assertThat(smaller.getSeats()).isEqualTo(1);
+    assertThat(smaller.getLuggageCapacityKg()).isEqualTo(5);
+  }
+
+  private void tripOnAa1234(String tripId) {
+    f.tripService.create(f.trip(tripId, LocalTime.of(8, 0)));
+    f.tripService.assignBus(tripId, "AA1234");
+  }
+
+  private void sellOn(String number, String from, String to, int seat) {
+    f.tickets.add(new Ticket(number, "T1", new Passenger("P1", "Ivan Petrenko", null), from, to,
+        seat, new BigDecimal("100"), LocalDateTime.of(2026, 9, 1, 12, 0)));
+  }
+
+  private void shipmentOn(String id, double kg) {
+    f.luggage.add(new Shipment(id, "T1", "KYIV", "LUTSK", kg, 0.1, BigDecimal.TEN,
+        new Contact("Olena", null), new Contact("Taras", "+380671234567")));
   }
 }

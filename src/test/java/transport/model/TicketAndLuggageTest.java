@@ -32,6 +32,16 @@ class TicketAndLuggageTest {
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CANCELLED);
     assertThat(ticket.isActive()).isFalse();
     assertThatThrownBy(ticket::markUsed).isInstanceOf(InvalidStatusTransitionException.class);
+    assertThat(ticket.occupiesSeat()).isFalse();
+  }
+
+  @Test
+  void usedTicketOccupiesSeatButIsNotActive() {
+    Ticket ticket = ticket();
+    ticket.markUsed();
+
+    assertThat(ticket.occupiesSeat()).isTrue();
+    assertThat(ticket.isActive()).isFalse();
   }
 
   @Test

@@ -290,6 +290,19 @@ class TripServiceTest {
     assertThat(service.assignBus("T1", "ONE").getBusId()).isEqualTo("ONE");
   }
 
+  @Test
+  void assignBusCountsUsedTickets() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    sellOn("TK1", "T1", "KYIV", "RIVNE", 1);
+    sellOn("TK2", "T1", "ZHYTOMYR", "LUTSK", 1);
+    f.tickets.getById("TK1").markUsed();
+    f.buses.add(new Bus("TINY", "Mini", 1, 100, "KYIV"));
+
+    assertThatThrownBy(() -> service.assignBus("T1", "TINY"))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("2 passengers");
+  }
+
   private void sellOn(String number, String tripId, String from, String to, int seat) {
     f.tickets.add(new Ticket(number, tripId, new Passenger("P1", "Ivan Petrenko", null), from, to,
         seat, new BigDecimal("100"), LocalDateTime.of(2026, 9, 1, 12, 0)));
