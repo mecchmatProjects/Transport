@@ -69,7 +69,7 @@ public class ScheduleService {
                   trip.getId(),
                   route,
                   trip.departure(),
-                  template.flex(),
+                  withinDay(trip.departure(), template.flex()),
                   template.priority(),
                   template.expectedPassengers(),
                   template.expectedLuggageKg()));
@@ -77,18 +77,27 @@ public class ScheduleService {
       }
     }
     Set<String> planned = demands.stream().map(TripDemand::id).collect(Collectors.toSet());
+    CityGraph graph = CityGraph.fromRoutes(routes.findAll());
     List<Bus> available =
-        buses.findAll().stream().map(bus -> withBusyPeriods(bus, planned)).toList();
-    return new ProblemInstance(
-        CityGraph.fromRoutes(routes.findAll()), available, demands, constraints);
+        buses.findAll().stream().map(bus -> withBusyPeriods(bus, planned, graph)).toList();
+    return new ProblemInstance(graph, available, demands, constraints);
+  }
+
+  // рейс не переходить на іншу дату, бо id і дата рейсу беруться з шаблону
+  private static Duration withinDay(LocalDateTime departure, Duration flex) {
+    LocalDateTime dayStart = departure.toLocalDate().atStartOfDay();
+    Duration toStart = Duration.between(dayStart, departure);
+    Duration toEnd = Duration.between(departure, dayStart.plusDays(1)).minusMinutes(1);
+    Duration limit = toStart.compareTo(toEnd) < 0 ? toStart : toEnd;
+    return flex.compareTo(limit) < 0 ? flex : limit;
   }
 
   // рейси автобуса, які не плануємо зараз, наприклад з попередньої доби, блокують його як ремонт
-  private Bus withBusyPeriods(Bus bus, Set<String> planned) {
+  private Bus withBusyPeriods(Bus bus, Set<String> planned, CityGraph graph) {
     List<TimeWindow> periods = new ArrayList<>(bus.getUnavailablePeriods());
     for (Trip trip : trips.findByBus(bus.getId())) {
       if (!planned.contains(trip.getId()) && BusService.isActive(trip)) {
-        periods.add(trip.timeWindow());
+        periods.add(blockedBy(trip, bus.getDepotCityId(), graph));
       }
     }
     return new Bus(
@@ -114,15 +123,27 @@ public class ScheduleService {
     return result;
   }
 
+  // оптимізатор стартує автобус з депо, тож блокуємо і перегін депо - рейс, і розворот
+  private TimeWindow blockedBy(Trip trip, String depotCityId, CityGraph graph) {
+    double speed = constraints.avgSpeedKmh();
+    int toOrigin = graph.deadheadMinutes(depotCityId, trip.getRoute().origin().id(), speed);
+    int toDepot = graph.deadheadMinutes(trip.getRoute().destination().id(), depotCityId, speed);
+    TimeWindow window = trip.timeWindow();
+    return new TimeWindow(
+        window.start().minus(constraints.minTurnaround()).minusMinutes(toOrigin),
+        window.end().plus(constraints.minTurnaround()).plusMinutes(toDepot));
+  }
+
   private void apply(ProblemInstance problem, Schedule schedule, Map<String, Trip> existing) {
     // перевіряємо до будь-яких змін, щоб при відмові рейси лишились як були
     for (TripDemand demand : problem.demands()) {
-      Trip stored = existing.get(demand.id());
       Assignment assignment = schedule.assignmentOf(demand.id()).orElse(null);
-      if (stored != null
-          && assignment != null
-          && !stored.getDate().equals(assignment.departure().toLocalDate())) {
-        throw new ValidationException("trip " + stored.getId() + " would move to another day");
+      if (assignment != null
+          && !demand
+              .preferredDeparture()
+              .toLocalDate()
+              .equals(assignment.departure().toLocalDate())) {
+        throw new ValidationException("trip " + demand.id() + " would move to another day");
       }
     }
     // старі автобуси знімаємо наперед, щоб нове призначення не впиралось у них

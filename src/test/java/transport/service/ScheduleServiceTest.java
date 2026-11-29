@@ -20,7 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import transport.exception.ValidationException;
 import transport.model.Bus;
+import transport.model.BusStatus;
 import transport.model.ScheduleTemplate;
+import transport.model.TimeWindow;
 import transport.model.Trip;
 import transport.model.TripStatus;
 import transport.optimization.Assignment;
@@ -156,6 +158,40 @@ class ScheduleServiceTest {
     service.schedule(DATE.plusDays(1));
 
     assertThat(trip("B-20260924-0300").getBusId()).isEqualTo("AA5678");
+  }
+
+  @Test
+  void tripNearMidnightStaysOnItsDate() {
+    // автобус недоступний 23:30-00:05, раніше flex дозволив би зсунути рейс на 00:05 наступної доби
+    f.buses.save(
+        new Bus(
+            "AA1234", "Setra", 52, 1500, "KYIV", BusStatus.AVAILABLE,
+            List.of(new TimeWindow(DATE.atTime(23, 30), DATE.plusDays(1).atTime(0, 5)))));
+    f.templates.add(ScheduleTemplate.daily("N", 12, List.of(LocalTime.of(23, 50)), FLEX, 40));
+    service.schedule(DATE);
+    service.schedule(DATE);
+
+    assertThat(f.tripService.findByDate(DATE)).extracting(Trip::getId)
+        .containsExactly("N-20260923-2350");
+    assertThat(f.tripService.findByDate(DATE.plusDays(1))).isEmpty();
+  }
+
+  @Test
+  void busStillFarFromDepotIsNotUsedTheNextDay() {
+    // рейс середи закінчується в Луцьку о 04:20, до Києва ще їхати майже 6 годин
+    f.templates.add(
+        new ScheduleTemplate(
+            "A", 12, List.of(LocalTime.of(22, 0)), EnumSet.of(DayOfWeek.WEDNESDAY), FLEX, 1, 40,
+            0));
+    f.templates.add(
+        new ScheduleTemplate(
+            "B", 12, List.of(LocalTime.of(4, 25), LocalTime.of(12, 0)),
+            EnumSet.of(DayOfWeek.THURSDAY), Duration.ZERO, 1, 40, 0));
+    service.schedule(DATE);
+    service.schedule(DATE.plusDays(1));
+
+    assertThat(trip("B-20260924-0425").hasBus()).isFalse();
+    assertThat(trip("B-20260924-1200").hasBus()).isTrue();
   }
 
   @Test
