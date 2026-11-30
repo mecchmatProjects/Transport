@@ -41,7 +41,7 @@ final class ServiceFixture {
   final Repository<Luggage, String> luggage = new InMemoryRepository<>("Luggage", Luggage::getId);
 
   final CityService cityService = new CityService(cities, routes, buses, tariffs);
-  final BusService busService = new BusService(buses, cities, trips);
+  final BusService busService = new BusService(buses, cities, trips, tickets, luggage);
   final RouteService routeService = new RouteService(routes, cities, trips, templates, tariffs);
   final TariffService tariffService = new TariffService(tariffs, cities, routes);
   final TripService tripService = new TripService(trips, routes, buses, tickets, luggage);

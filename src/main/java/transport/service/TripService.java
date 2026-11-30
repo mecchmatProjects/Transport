@@ -24,6 +24,7 @@ public class TripService extends AbstractCrudService<Trip, String> {
   private final Repository<Bus, String> buses;
   private final Repository<Ticket, String> tickets;
   private final Repository<Luggage, String> luggage;
+  private final TripLoad load;
 
   public TripService(
       Repository<Trip, String> trips,
@@ -36,6 +37,7 @@ public class TripService extends AbstractCrudService<Trip, String> {
     this.buses = Objects.requireNonNull(buses, "buses");
     this.tickets = Objects.requireNonNull(tickets, "tickets");
     this.luggage = Objects.requireNonNull(luggage, "luggage");
+    this.load = new TripLoad(tickets, luggage);
   }
 
   /** Призначає автобус; кидає {@code ScheduleConflictException} при перетині з його рейсами. */
@@ -43,8 +45,14 @@ public class TripService extends AbstractCrudService<Trip, String> {
     Trip trip = get(tripId);
     requireScheduled(trip);
     checkBusFits(trip, busId);
+    load.requireFits(trip, buses.getById(busId));
     trip.assignBus(busId);
     return store(trip);
+  }
+
+  /** Уже продане навантаження рейсу; новий автобус має вмістити щонайменше стільки. */
+  TripLoad.Sold soldLoad(String tripId) {
+    return load.sold(get(tripId));
   }
 
   /** Знімає автобус із запланованого рейсу. */

@@ -5,6 +5,8 @@ import java.util.Objects;
 import transport.exception.ValidationException;
 import transport.model.Bus;
 import transport.model.City;
+import transport.model.Luggage;
+import transport.model.Ticket;
 import transport.model.TimeWindow;
 import transport.model.Trip;
 import transport.model.TripStatus;
@@ -14,14 +16,18 @@ public class BusService extends AbstractCrudService<Bus, String> {
 
   private final Repository<City, String> cities;
   private final Repository<Trip, String> trips;
+  private final TripLoad load;
 
   public BusService(
       Repository<Bus, String> buses,
       Repository<City, String> cities,
-      Repository<Trip, String> trips) {
+      Repository<Trip, String> trips,
+      Repository<Ticket, String> tickets,
+      Repository<Luggage, String> luggage) {
     super(buses);
     this.cities = Objects.requireNonNull(cities, "cities");
     this.trips = Objects.requireNonNull(trips, "trips");
+    this.load = new TripLoad(tickets, luggage);
   }
 
   /** Автобуси, справні й вільні від ремонту та інших активних рейсів у цьому вікні. */
@@ -47,6 +53,16 @@ public class BusService extends AbstractCrudService<Bus, String> {
     if (!cities.existsById(bus.getDepotCityId())) {
       throw new ValidationException(
           "bus " + bus.getId() + ": unknown depot city " + bus.getDepotCityId());
+    }
+  }
+
+  // Менший автобус має вмістити вже продане на кожному активному рейсі
+  @Override
+  protected void beforeUpdate(Bus existing, Bus updated) {
+    if (updated.getSeats() < existing.getSeats()
+        || updated.getLuggageCapacityKg() < existing.getLuggageCapacityKg()) {
+      trips.findAll(trip -> existing.getId().equals(trip.getBusId()) && isActive(trip))
+          .forEach(trip -> load.requireFits(trip, updated));
     }
   }
 
