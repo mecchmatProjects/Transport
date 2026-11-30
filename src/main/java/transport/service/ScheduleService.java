@@ -64,6 +64,14 @@ public class ScheduleService {
       for (Trip trip : template.tripsOn(date, route)) {
         Trip stored = existing.get(trip.getId());
         if (stored == null || stored.getStatus() == TripStatus.SCHEDULED) {
+          int passengers = template.expectedPassengers();
+          double luggageKg = template.expectedLuggageKg();
+          if (stored != null) {
+            // продані квитки й багаж лишаються, новий автобус має їх вмістити
+            TripLoad.Sold sold = trips.soldLoad(trip.getId());
+            passengers = Math.max(passengers, sold.seatsNeeded());
+            luggageKg = Math.max(luggageKg, sold.luggageKg());
+          }
           demands.add(
               new TripDemand(
                   trip.getId(),
@@ -71,8 +79,8 @@ public class ScheduleService {
                   trip.departure(),
                   withinDay(trip.departure(), template.flex()),
                   template.priority(),
-                  template.expectedPassengers(),
-                  template.expectedLuggageKg()));
+                  passengers,
+                  luggageKg));
         }
       }
     }

@@ -22,6 +22,7 @@ import transport.exception.ValidationException;
 import transport.model.Bus;
 import transport.model.BusStatus;
 import transport.model.ScheduleTemplate;
+import transport.model.Ticket;
 import transport.model.TimeWindow;
 import transport.model.Trip;
 import transport.model.TripStatus;
@@ -227,6 +228,29 @@ class ScheduleServiceTest {
 
     assertThatThrownBy(() -> shifting.schedule(DATE)).isInstanceOf(ValidationException.class);
     assertThat(trip("N-20260923-2350").getBusId()).isEqualTo("AA1234");
+  }
+
+  @Test
+  void soldTicketsKeepSmallBusAwayFromTrip() {
+    f.templates.add(ScheduleTemplate.daily("R12", 12, List.of(LocalTime.of(8, 0)), FLEX, 15));
+    service.schedule(DATE);
+    for (int seat = 1; seat <= 30; seat++) {
+      Ticket ticket = f.ticket("T" + seat, tripId(8, 0));
+      f.tickets.add(
+          new Ticket(
+              ticket.getNumber(), ticket.getTripId(), ticket.getPassenger(), "KYIV", "RIVNE",
+              seat, ticket.getPrice(), ticket.getSoldAt()));
+    }
+    Bus broken = f.buses.getById("AA1234");
+    f.buses.save(
+        new Bus(
+            broken.getId(), broken.getModel(), broken.getSeats(), broken.getLuggageCapacityKg(),
+            broken.getDepotCityId(), BusStatus.MAINTENANCE, List.of()));
+    f.buses.add(new Bus("MINI", "Sprinter", 20, 300, "KYIV"));
+
+    service.schedule(DATE);
+
+    assertThat(trip(tripId(8, 0)).hasBus()).isFalse();
   }
 
   @Test
