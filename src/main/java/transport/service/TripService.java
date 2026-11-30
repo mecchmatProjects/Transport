@@ -50,6 +50,11 @@ public class TripService extends AbstractCrudService<Trip, String> {
     return store(trip);
   }
 
+  /** Уже продане навантаження рейсу; новий автобус має вмістити щонайменше стільки. */
+  TripLoad.Sold soldLoad(String tripId) {
+    return load.sold(get(tripId));
+  }
+
   /** Знімає автобус із запланованого рейсу. */
   public Trip unassignBus(String tripId) {
     Trip trip = get(tripId);

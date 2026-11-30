@@ -303,6 +303,31 @@ class TripServiceTest {
         .hasMessageContaining("2 passengers");
   }
 
+  @Test
+  void soldLoadIsThePeakSegmentAndTheHighestSeat() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    sellOn("TK1", "T1", "KYIV", "RIVNE", 1);
+    sellOn("TK2", "T1", "ZHYTOMYR", "LUTSK", 7);
+    sellOn("TK3", "T1", "KYIV", "LUTSK", 3);
+    f.tickets.getById("TK3").cancel();
+    shipmentOn("S1", "T1", "KYIV", "RIVNE", 10);
+    shipmentOn("S2", "T1", "RIVNE", "LUTSK", 5);
+
+    TripLoad.Sold sold = service.soldLoad("T1");
+
+    assertThat(sold.passengers()).isEqualTo(2);
+    assertThat(sold.maxSeat()).isEqualTo(7);
+    assertThat(sold.seatsNeeded()).isEqualTo(7);
+    assertThat(sold.luggageKg()).isEqualTo(10);
+  }
+
+  @Test
+  void soldLoadOfEmptyTripIsZero() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+
+    assertThat(service.soldLoad("T1")).isEqualTo(new TripLoad.Sold(0, 0, 0));
+  }
+
   private void sellOn(String number, String tripId, String from, String to, int seat) {
     f.tickets.add(new Ticket(number, tripId, new Passenger("P1", "Ivan Petrenko", null), from, to,
         seat, new BigDecimal("100"), LocalDateTime.of(2026, 9, 1, 12, 0)));
