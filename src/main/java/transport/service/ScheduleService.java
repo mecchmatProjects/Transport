@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import transport.exception.ValidationException;
+import transport.exception.ScheduleConflictException;
 import transport.model.Bus;
 import transport.model.Route;
 import transport.model.ScheduleTemplate;
@@ -19,6 +19,8 @@ import transport.model.Trip;
 import transport.model.TripStatus;
 import transport.optimization.Assignment;
 import transport.optimization.CityGraph;
+import transport.optimization.Conflict;
+import transport.optimization.ConflictChecker;
 import transport.optimization.OptimizationResult;
 import transport.optimization.ProblemInstance;
 import transport.optimization.Schedule;
@@ -58,29 +60,33 @@ public class ScheduleService {
   /** Рейси за шаблонами на дату; рейси, що вже не SCHEDULED, не плануються. */
   public ProblemInstance problemFor(LocalDate date) {
     Map<String, Trip> existing = existingOn(date);
+    List<ScheduleTemplate> all = templates.findAll();
+    int soldPriority = all.stream().mapToInt(ScheduleTemplate::priority).max().orElse(0) + 1;
     List<TripDemand> demands = new ArrayList<>();
-    for (ScheduleTemplate template : templates.findAll()) {
+    for (ScheduleTemplate template : all) {
       Route route = routes.getById(template.routeNumber());
       for (Trip trip : template.tripsOn(date, route)) {
         Trip stored = existing.get(trip.getId());
         if (stored == null || stored.getStatus() == TripStatus.SCHEDULED) {
           int passengers = template.expectedPassengers();
           double luggageKg = template.expectedLuggageKg();
+          LocalDateTime preferred = trip.departure();
+          Duration flex = withinDay(preferred, template.flex());
+          int priority = template.priority();
           if (stored != null) {
-            // продані квитки й багаж лишаються, новий автобус має їх вмістити
             TripLoad.Sold sold = trips.soldLoad(trip.getId());
             passengers = Math.max(passengers, sold.seatsNeeded());
             luggageKg = Math.max(luggageKg, sold.luggageKg());
+            if (sold.seatsNeeded() > 0 || sold.luggageKg() > 0) {
+              // час уже продано, тож рейс не зсуваємо і розглядаємо першим
+              preferred = stored.departure();
+              flex = Duration.ZERO;
+              priority = soldPriority;
+            }
           }
           demands.add(
               new TripDemand(
-                  trip.getId(),
-                  route,
-                  trip.departure(),
-                  withinDay(trip.departure(), template.flex()),
-                  template.priority(),
-                  passengers,
-                  luggageKg));
+                  trip.getId(), route, preferred, flex, priority, passengers, luggageKg));
         }
       }
     }
@@ -144,15 +150,10 @@ public class ScheduleService {
 
   private void apply(ProblemInstance problem, Schedule schedule, Map<String, Trip> existing) {
     // перевіряємо до будь-яких змін, щоб при відмові рейси лишились як були
-    for (TripDemand demand : problem.demands()) {
-      Assignment assignment = schedule.assignmentOf(demand.id()).orElse(null);
-      if (assignment != null
-          && !demand
-              .preferredDeparture()
-              .toLocalDate()
-              .equals(assignment.departure().toLocalDate())) {
-        throw new ValidationException("trip " + demand.id() + " would move to another day");
-      }
+    List<Conflict> conflicts = new ConflictChecker().check(schedule, problem);
+    if (!conflicts.isEmpty()) {
+      throw new ScheduleConflictException(
+          "optimizer returned a conflicting schedule: " + conflicts);
     }
     // старі автобуси знімаємо наперед, щоб нове призначення не впиралось у них
     for (TripDemand demand : problem.demands()) {

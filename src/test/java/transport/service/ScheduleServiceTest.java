@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import transport.exception.ValidationException;
+import transport.exception.ScheduleConflictException;
 import transport.model.Bus;
 import transport.model.BusStatus;
 import transport.model.ScheduleTemplate;
@@ -61,6 +61,54 @@ class ScheduleServiceTest {
 
   private Trip trip(String id) {
     return f.tripService.get(id);
+  }
+
+  private void sell(String tripId, int count) {
+    for (int seat = 1; seat <= count; seat++) {
+      Ticket ticket = f.ticket("T" + tripId + seat, tripId);
+      f.tickets.add(
+          new Ticket(
+              ticket.getNumber(), ticket.getTripId(), ticket.getPassenger(), "KYIV", "RIVNE",
+              seat, ticket.getPrice(), ticket.getSoldAt()));
+    }
+  }
+
+  private void maintenance(String busId) {
+    Bus bus = f.buses.getById(busId);
+    f.buses.save(
+        new Bus(
+            bus.getId(), bus.getModel(), bus.getSeats(), bus.getLuggageCapacityKg(),
+            bus.getDepotCityId(), BusStatus.MAINTENANCE, List.of()));
+  }
+
+  private ScheduleService withOptimizer(ScheduleOptimizer optimizer) {
+    return new ScheduleService(
+        f.routes, f.buses, f.templates, f.tripService, optimizer,
+        ScheduleService.DEFAULT_CONSTRAINTS);
+  }
+
+  // ставить кожен рейс на вказаний автобус зі зсувом часу
+  private static ScheduleOptimizer fixed(String busId, Duration shift) {
+    return new ScheduleOptimizer() {
+      @Override
+      public OptimizationResult optimize(ProblemInstance problem) {
+        Schedule schedule =
+            new Schedule(problem.demands().stream().map(TripDemand::id).toList());
+        problem
+            .demands()
+            .forEach(
+                d ->
+                    schedule.assign(
+                        new Assignment(d.id(), busId, d.preferredDeparture().plus(shift))));
+        return new OptimizationResult(
+            schedule, 0, Duration.ZERO, ScheduleMetrics.of(schedule, problem));
+      }
+
+      @Override
+      public String name() {
+        return "fixed";
+      }
+    };
   }
 
   @Test
@@ -201,32 +249,10 @@ class ScheduleServiceTest {
         ScheduleTemplate.daily("N", 12, List.of(LocalTime.of(23, 50)), FLEX, 40));
     f.tripService.create(new Trip("N-20260923-2350", f.route12, DATE, LocalTime.of(23, 50)));
     f.tripService.assignBus("N-20260923-2350", "AA1234");
-    ScheduleService shifting =
-        new ScheduleService(
-            f.routes,
-            f.buses,
-            f.templates,
-            f.tripService,
-            new ScheduleOptimizer() {
-              @Override
-              public OptimizationResult optimize(ProblemInstance problem) {
-                TripDemand demand = problem.demands().get(0);
-                Schedule schedule = new Schedule(List.of(demand.id()));
-                schedule.assign(
-                    new Assignment(
-                        demand.id(), "AA1234", demand.preferredDeparture().plusMinutes(30)));
-                return new OptimizationResult(
-                    schedule, 0, Duration.ZERO, ScheduleMetrics.of(schedule, problem));
-              }
+    ScheduleService shifting = withOptimizer(fixed("AA1234", Duration.ofMinutes(30)));
 
-              @Override
-              public String name() {
-                return "shifting";
-              }
-            },
-            ScheduleService.DEFAULT_CONSTRAINTS);
-
-    assertThatThrownBy(() -> shifting.schedule(DATE)).isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> shifting.schedule(DATE))
+        .isInstanceOf(ScheduleConflictException.class);
     assertThat(trip("N-20260923-2350").getBusId()).isEqualTo("AA1234");
   }
 
@@ -234,23 +260,55 @@ class ScheduleServiceTest {
   void soldTicketsKeepSmallBusAwayFromTrip() {
     f.templates.add(ScheduleTemplate.daily("R12", 12, List.of(LocalTime.of(8, 0)), FLEX, 15));
     service.schedule(DATE);
-    for (int seat = 1; seat <= 30; seat++) {
-      Ticket ticket = f.ticket("T" + seat, tripId(8, 0));
-      f.tickets.add(
-          new Ticket(
-              ticket.getNumber(), ticket.getTripId(), ticket.getPassenger(), "KYIV", "RIVNE",
-              seat, ticket.getPrice(), ticket.getSoldAt()));
-    }
-    Bus broken = f.buses.getById("AA1234");
-    f.buses.save(
-        new Bus(
-            broken.getId(), broken.getModel(), broken.getSeats(), broken.getLuggageCapacityKg(),
-            broken.getDepotCityId(), BusStatus.MAINTENANCE, List.of()));
+    sell(tripId(8, 0), 30);
+    maintenance("AA1234");
     f.buses.add(new Bus("MINI", "Sprinter", 20, 300, "KYIV"));
 
     service.schedule(DATE);
 
     assertThat(trip(tripId(8, 0)).hasBus()).isFalse();
+  }
+
+  @Test
+  void soldTripKeepsDepartureTime() {
+    f.buses.save(
+        new Bus(
+            "AA1234", "Setra", 52, 1500, "KYIV", BusStatus.AVAILABLE,
+            List.of(new TimeWindow(DATE.atTime(8, 0), DATE.atTime(8, 5)))));
+    template("R12", 8);
+    f.tripService.create(new Trip(tripId(8, 0), f.route12, DATE, LocalTime.of(8, 0)));
+    sell(tripId(8, 0), 30);
+    service.schedule(DATE);
+
+    assertThat(trip(tripId(8, 0)).getDepartureTime()).isEqualTo(LocalTime.of(8, 0));
+    assertThat(trip(tripId(8, 0)).hasBus()).isFalse();
+  }
+
+  @Test
+  void soldTripKeepsBusAgainstHigherPriority() {
+    f.templates.add(
+        new ScheduleTemplate(
+            "X", 12, List.of(LocalTime.of(8, 0)), EnumSet.allOf(DayOfWeek.class), FLEX, 1, 15, 0));
+    service.schedule(DATE);
+    sell("X-20260923-0800", 30);
+    f.templates.add(
+        new ScheduleTemplate(
+            "Y", 12, List.of(LocalTime.of(8, 0)), EnumSet.allOf(DayOfWeek.class), FLEX, 5, 15, 0));
+    service.schedule(DATE);
+
+    assertThat(trip("X-20260923-0800").getBusId()).isEqualTo("AA1234");
+    assertThat(trip("Y-20260923-0800").hasBus()).isFalse();
+  }
+
+  @Test
+  void conflictingOptimizerChangesNothing() {
+    template("R12", 8);
+    service.schedule(DATE);
+    maintenance("AA1234");
+
+    assertThatThrownBy(() -> withOptimizer(fixed("AA1234", Duration.ZERO)).schedule(DATE))
+        .isInstanceOf(ScheduleConflictException.class);
+    assertThat(trip(tripId(8, 0)).getBusId()).isEqualTo("AA1234");
   }
 
   @Test
