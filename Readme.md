@@ -23,6 +23,8 @@ mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check"
 mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check data/edge/duplicates"
 mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="tickets-demo"
 mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
+mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="luggage-demo"
+mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-11-02 2026-11-08"
 ```
 
 | Команда | Що робить | Граничні випадки |
@@ -30,6 +32,8 @@ mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
 | `check [dataDir]` | Завантажує дані, друкує кількість записів і список відкинутих некоректних записів | 1–3 |
 | `tickets-demo [dataDir]` | Продаж і скасування квитків на демо-рейсі маршруту 1 (зміни лише в пам'яті) | 4–8 |
 | `demo [dataDir]` | Зріз 1: перевірка основних даних, випадки 1–8, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 1–8 |
+| `luggage-demo [dataDir]` | Реєстрація й скасування багажу, вага по сегментах, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 14–18 |
+| `reports [dataDir] [from [to]]` | Звіти продажів і багажу за датою рейсу; без дат — за весь період, з однією датою — за цей день | — |
 
 ## Структура пакетів
 
@@ -41,18 +45,20 @@ src/main/java/transport/
 ├── repository/      Repository<T, ID>, InMemoryRepository, LoadResult<T> / LoadError
 │   └── json/        JsonStorage, JsonRepository, JsonCodec: читання й запис data/*.json
 ├── config/          AppConfig, TariffConfig: параметри з data/config.json
-├── service/         CRUD (City, Bus, Route, Trip, Tariff), TicketService з посегментною місткістю
+├── service/         CRUD (City, Bus, Route, Trip, Tariff), TicketService з посегментною місткістю,
+│                    LuggageService: реєстрація, вага по сегментах, статуси
 │   └── tariff/      TariffPolicy: таблична, за відстанню, таблиця з відкатом на відстань
 ├── optimization/    ProblemInstance, Schedule, CostFunction, ConflictChecker, LowerBound,
-│                    InstanceGenerator (S1–S4), CityGraph
+│                    GreedyOptimizer, InstanceGenerator (S1–S4), CityGraph
+├── reporting/       Report, ReportPeriod, TextTable; SalesReport, LuggageReport
 ├── util/            DistanceCalculator
-└── cli/             Main, DemoScenario, TicketDemo
+└── cli/             Main, DemoScenario, TicketDemo, LuggageDemo, ReportsDemo
 ```
 
 | Пакет | Хто | Залежить від |
 | --- | --- | --- |
-| `model`, `exception`, `repository`, `config`, `service` (крім `ScheduleService`), `cli` | Кирило | — |
-| `optimization`, `util`, `ScheduleService`, `scripts/` | Максим | `model` |
+| `model`, `exception`, `repository`, `config`, `service` (крім `ScheduleService`), `reporting` (крім `BusReport`), `cli` | Кирило | — |
+| `optimization`, `util`, `ScheduleService`, `BusReport`, `scripts/` | Максим | `model` |
 
 `optimization` не залежить від `repository` і `service`: оптимізатор отримує готовий `ProblemInstance`.
 
@@ -80,7 +86,7 @@ src/main/java/transport/
 
 ## Чек-лист мінімальних вимог (§20)
 
-Стан на 24.11.2026, `main` = `78e99d8`.
+Стан на 30.11.2026, `main` = `79cfe23`.
 
 | # | Вимога | Стан | Де |
 | --- | --- | --- | --- |
@@ -90,15 +96,15 @@ src/main/java/transport/
 | 4 | Облік автобусів | ✅ | `BusService`, `Bus`, `BusStatus` |
 | 5 | Формування рейсів | ✅ | `TripService`, `ScheduleTemplate` |
 | 6 | Продаж та скасування квитків | ✅ | `TicketService`, випадки 4–8 |
-| 7 | Облік багажу | ⏳ є модель `Luggage`, сервісу ще немає | `LuggageService` |
+| 7 | Облік багажу | ✅ | `LuggageService`, `luggage-demo` |
 | 8 | Тарифна система | ✅ | `TariffService`, `TariffPolicy` |
-| 9 | Контроль пасажирської та багажної місткості | ⏳ пасажири ✅, багаж ні | `TicketService`, `LuggageService` |
-| 10 | Не менше трьох типів звітів | ❌ | `SalesReport`, `LuggageReport`, `BusReport` |
-| 11 | Побудова початкового розкладу | ❌ | `GreedyOptimizer` |
-| 12 | Алгоритм оптимізації розкладу | ❌ є `LowerBound` (мін. кількість автобусів) | `LocalSearchOptimizer` |
+| 9 | Контроль пасажирської та багажної місткості | ✅ посегментно | `TicketService`, `LuggageService`, `TripLoad` |
+| 10 | Не менше трьох типів звітів | ⏳ 2 з 3: продажі, багаж | `SalesReport`, `LuggageReport`, `reports`; `BusReport` — M-8 |
+| 11 | Побудова початкового розкладу | ⏳ `GreedyOptimizer` є, застосування до рейсів у #22 | `GreedyOptimizer`, `ScheduleService` |
+| 12 | Алгоритм оптимізації розкладу | ❌ є `LowerBound` і Greedy | `LocalSearchOptimizer` — M-4 |
 | 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–11 |
 | 14 | Збереження та завантаження даних | ✅ | `JsonStorage` |
-| 15 | Набір автоматизованих тестів | ✅ 219 тестів | `src/test/java` |
+| 15 | Набір автоматизованих тестів | ✅ 302 тестові методи | `src/test/java` |
 
 ## Як ми працюємо
 
