@@ -6,11 +6,11 @@ import java.util.List;
 import java.util.Locale;
 
 /** Текстова таблиця для консолі: перша колонка ліворуч, решта (числа) праворуч. */
-final class TextTable {
+public final class TextTable {
 
   private TextTable() {}
 
-  static String render(String title, List<String> columns, List<List<String>> rows) {
+  public static String render(String title, List<String> columns, List<List<String>> rows) {
     int[] width = new int[columns.size()];
     measure(width, columns);
     for (List<String> row : rows) {
