@@ -89,7 +89,6 @@ class WeightedCostFunctionTest {
 
   @Test
   void oneTripCountsKmEmptySeatsAndBus() {
-    // 120 км, 30 порожніх місць, один автобус
     trip("t1", K_Z, "08:00", 0, 1, 20);
     bus("b1", "K");
     assign("t1", "b1", "08:00");
@@ -99,7 +98,7 @@ class WeightedCostFunctionTest {
 
   @Test
   void deadheadFromDepotCountsKm() {
-    // з Рівного до Києва 180 км порожнього перегону
+    // підгін Рівне - Київ 180 км
     trip("t1", K_Z, "08:00", 0, 1, 20);
     bus("b1", "R");
     assign("t1", "b1", "08:00");
@@ -109,7 +108,7 @@ class WeightedCostFunctionTest {
 
   @Test
   void idleCountsOnlyTimeAboveTurnaround() {
-    // перший рейс закінчується о 10:00, розворот до 10:30, відправлення об 11:00: простій 30 хв
+    // рейс закінчується о 10:00, розворот до 10:30, тож простій 30 хв
     trip("t1", K_Z, "08:00", 0, 1, 20);
     trip("t2", Z_K, "11:00", 0, 1, 20);
     bus("b1", "K");
@@ -150,7 +149,6 @@ class WeightedCostFunctionTest {
 
   @Test
   void conflictIsPenalised() {
-    // другий рейс іде, поки перший ще триває, тож це конфлікт OVERLAP
     trip("t1", K_Z, "08:00", 0, 1, 20);
     trip("t2", K_Z, "09:00", 0, 1, 20);
     bus("b1", "K");

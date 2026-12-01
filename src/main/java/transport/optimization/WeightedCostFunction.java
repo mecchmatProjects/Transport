@@ -3,10 +3,7 @@ package transport.optimization;
 import java.time.Duration;
 import java.util.Optional;
 
-/**
- * Цільова функція з docs/math-model.md §6. Конфлікт штрафується так само, як непокритий рейс без
- * пріоритету, тож зіпсований розклад завжди гірший за чесно неповний.
- */
+/** Цільова функція з docs/math-model.md, розділ 6. */
 public final class WeightedCostFunction implements CostFunction {
 
   static final double PER_KM = 1;
