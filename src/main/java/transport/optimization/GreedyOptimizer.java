@@ -110,7 +110,7 @@ public final class GreedyOptimizer implements ScheduleOptimizer {
   }
 
   // бажаний час, потім по черзі раніше і пізніше
-  private static List<LocalDateTime> departures(TripDemand demand) {
+  static List<LocalDateTime> departures(TripDemand demand) {
     List<LocalDateTime> result = new ArrayList<>();
     result.add(demand.preferredDeparture());
     for (long shift = STEP_MINUTES; shift <= demand.flex().toMinutes(); shift += STEP_MINUTES) {
