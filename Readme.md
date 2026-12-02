@@ -33,7 +33,7 @@ mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="report
 | `tickets-demo [dataDir]` | Продаж і скасування квитків на демо-рейсі маршруту 1 (зміни лише в пам'яті) | 4–8 |
 | `demo [dataDir]` | Зріз 1: перевірка основних даних, випадки 1–8, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 1–8 |
 | `luggage-demo [dataDir]` | Реєстрація й скасування багажу, вага по сегментах, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 14–18 |
-| `reports [dataDir] [from [to]]` | Звіти продажів, багажу й автобусів за датою рейсу; без дат — за весь період, з однією датою — за цей день | — |
+| `reports [dataDir] [from [to]]` | Звіти продажів, багажу й автобусів за датою рейсу; без дат — за весь період, з однією датою — за цей день; у демо без продажів один рейс завершується, на реальних даних `Completed` = 0 | — |
 
 ## Структура пакетів
 
@@ -99,7 +99,7 @@ src/main/java/transport/
 | 7 | Облік багажу | ✅ | `LuggageService`, `luggage-demo` |
 | 8 | Тарифна система | ✅ | `TariffService`, `TariffPolicy` |
 | 9 | Контроль пасажирської та багажної місткості | ✅ посегментно | `TicketService`, `LuggageService`, `TripLoad` |
-| 10 | Не менше трьох типів звітів | ⏳ 2 з 3: продажі, багаж | `SalesReport`, `LuggageReport`, `reports`; `BusReport` — M-8 |
+| 10 | Не менше трьох типів звітів | ✅ 3: продажі, багаж, автобуси | `SalesReport`, `LuggageReport`, `BusReport`, `reports` |
 | 11 | Побудова початкового розкладу | ⏳ `GreedyOptimizer` є, застосування до рейсів у #22 | `GreedyOptimizer`, `ScheduleService` |
 | 12 | Алгоритм оптимізації розкладу | ❌ є `LowerBound` і Greedy | `LocalSearchOptimizer` — M-4 |
 | 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–11 |

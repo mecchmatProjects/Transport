@@ -17,6 +17,11 @@ import transport.repository.Repository;
 /**
  * Автобуси (README §8): рейси, кілометраж, завантаження, час роботи. Рахуються рейси автобуса
  * за період, крім скасованих, а виконані (COMPLETED) виділені окремою колонкою.
+ *
+ * <p>Рейси автобуса, якого немає в репозиторії, пропускаються, тому підсумок може бути меншим за
+ * кількість рейсів у звіті продажів. Час роботи це час у дорозі за маршрутом
+ * ({@code totalDuration}), без обороту між рейсами. Квиток, міста якого не лягають на маршрут
+ * рейсу, у завантаження не входить.
  */
 public final class BusReport implements Report {
 
@@ -128,10 +133,9 @@ public final class BusReport implements Report {
       distance += route.totalDistanceKm();
       work = work.plus(route.totalDuration());
       for (Ticket ticket : ticketsByTrip.getOrDefault(trip.getId(), List.of())) {
-        passengerKm +=
-            route.servesDirection(ticket.getFromCityId(), ticket.getToCityId())
-                ? route.distanceKm(ticket.getFromCityId(), ticket.getToCityId())
-                : route.totalDistanceKm();
+        if (route.servesDirection(ticket.getFromCityId(), ticket.getToCityId())) {
+          passengerKm += route.distanceKm(ticket.getFromCityId(), ticket.getToCityId());
+        }
       }
     }
     long completed = trips.stream().filter(t -> t.getStatus() == TripStatus.COMPLETED).count();
