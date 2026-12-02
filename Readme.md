@@ -25,6 +25,10 @@ mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="ticket
 mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
 mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="luggage-demo"
 mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-11-02 2026-11-08"
+mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="optimize data 2026-11-30"
+
+# експерименти S1–S4 × {Greedy, Local Search}: [кількість seed] [файл CSV]
+scripts/run-experiments.sh 5 docs/experiments.csv
 ```
 
 | Команда | Що робить | Граничні випадки |
@@ -34,6 +38,7 @@ mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="report
 | `demo [dataDir]` | Зріз 1: перевірка основних даних, випадки 1–8, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 1–8 |
 | `luggage-demo [dataDir]` | Реєстрація й скасування багажу, вага по сегментах, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 14–18 |
 | `reports [dataDir] [from [to]]` | Звіти продажів, багажу й автобусів за датою рейсу; без дат — за весь період, з однією датою — за цей день; у демо без продажів один рейс завершується, на реальних даних `Completed` = 0 | — |
+| `optimize [dataDir] [date]` | Розклад на дату: Greedy і Local Search, метрики, автобуси в рейсах; дані на диску не змінює | 12–13 |
 
 ## Структура пакетів
 
@@ -46,13 +51,17 @@ src/main/java/transport/
 │   └── json/        JsonStorage, JsonRepository, JsonCodec: читання й запис data/*.json
 ├── config/          AppConfig, TariffConfig: параметри з data/config.json
 ├── service/         CRUD (City, Bus, Route, Trip, Tariff), TicketService з посегментною місткістю,
-│                    LuggageService: реєстрація, вага по сегментах, статуси
+│                    LuggageService: реєстрація, вага по сегментах, статуси,
+│                    ScheduleService: рейси на дату → ProblemInstance → оптимізатор → автобуси в рейсах
 │   └── tariff/      TariffPolicy: таблична, за відстанню, таблиця з відкатом на відстань
-├── optimization/    ProblemInstance, Schedule, CostFunction, ConflictChecker, LowerBound,
-│                    GreedyOptimizer, InstanceGenerator (S1–S4), CityGraph
-├── reporting/       Report, ReportPeriod, TextTable; SalesReport, LuggageReport
+├── optimization/    ProblemInstance, Schedule, CostFunction / WeightedCostFunction, ConflictChecker,
+│                    LowerBound, GreedyOptimizer, LocalSearchOptimizer, InstanceGenerator (S1–S4),
+│                    ExperimentRunner, CityGraph
+├── reporting/       Report, ReportPeriod, TextTable; SalesReport, LuggageReport, BusReport
 ├── util/            DistanceCalculator
-└── cli/             Main, DemoScenario, TicketDemo, LuggageDemo, ReportsDemo
+└── cli/             Main, DemoScenario, TicketDemo, LuggageDemo, ReportsDemo, OptimizeDemo
+
+scripts/run-experiments.sh   запуск ExperimentRunner, результат у CSV
 ```
 
 | Пакет | Хто | Залежить від |
@@ -83,10 +92,12 @@ src/main/java/transport/
 | --- | --- |
 | [`docs/math-model.md`](docs/math-model.md) | математична модель задачі розкладу, цільова функція, обмеження |
 | [`docs/edge-cases.md`](docs/edge-cases.md) | граничні випадки 1–13: очікувана поведінка, тест, дані |
+| [`docs/algorithms.md`](docs/algorithms.md) | Greedy, Local Search, нижня оцінка `LowerBound`, результати експериментів S1–S4 |
+| [`docs/experiments.csv`](docs/experiments.csv) | сирі результати: 4 розміри × 5 seed × {Reference, Greedy, LocalSearch} |
 
 ## Чек-лист мінімальних вимог (§20)
 
-Стан на 30.11.2026, `main` = `79cfe23`.
+Стан на 02.12.2026, `main` = `d4cd4c6`.
 
 | # | Вимога | Стан | Де |
 | --- | --- | --- | --- |
@@ -100,11 +111,11 @@ src/main/java/transport/
 | 8 | Тарифна система | ✅ | `TariffService`, `TariffPolicy` |
 | 9 | Контроль пасажирської та багажної місткості | ✅ посегментно | `TicketService`, `LuggageService`, `TripLoad` |
 | 10 | Не менше трьох типів звітів | ✅ 3: продажі, багаж, автобуси | `SalesReport`, `LuggageReport`, `BusReport`, `reports` |
-| 11 | Побудова початкового розкладу | ⏳ `GreedyOptimizer` є, застосування до рейсів у #22 | `GreedyOptimizer`, `ScheduleService` |
-| 12 | Алгоритм оптимізації розкладу | ❌ є `LowerBound` і Greedy | `LocalSearchOptimizer` — M-4 |
-| 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–11 |
+| 11 | Побудова початкового розкладу | ✅ | `GreedyOptimizer`, `ScheduleService`, `optimize` |
+| 12 | Алгоритм оптимізації розкладу | ✅ Greedy + Local Search, нижня оцінка | `LocalSearchOptimizer`, `LowerBound`, [`docs/algorithms.md`](docs/algorithms.md) |
+| 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–13 |
 | 14 | Збереження та завантаження даних | ✅ | `JsonStorage` |
-| 15 | Набір автоматизованих тестів | ✅ 302 тестові методи | `src/test/java` |
+| 15 | Набір автоматизованих тестів | ✅ 343 тестові методи | `src/test/java` |
 
 ## Як ми працюємо
 
