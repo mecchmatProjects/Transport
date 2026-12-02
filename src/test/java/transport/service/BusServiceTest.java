@@ -160,6 +160,68 @@ class BusServiceTest {
     assertThat(smaller.getLuggageCapacityKg()).isEqualTo(5);
   }
 
+  @Test
+  void updateRejectsMaintenanceDuringActiveTrip() {
+    tripOnAa1234("T1");
+    Bus broken = service.get("AA1234");
+    broken.setStatus(BusStatus.MAINTENANCE);
+
+    assertThatThrownBy(() -> service.update(broken))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("trip T1");
+    assertThat(service.get("AA1234").getStatus()).isEqualTo(BusStatus.AVAILABLE);
+  }
+
+  @Test
+  void updateAllowsMaintenanceAfterTripIsCancelled() {
+    tripOnAa1234("T1");
+    f.tripService.cancel("T1");
+    Bus broken = service.get("AA1234");
+    broken.setStatus(BusStatus.MAINTENANCE);
+
+    assertThat(service.update(broken).getStatus()).isEqualTo(BusStatus.MAINTENANCE);
+  }
+
+  // Рейс T1 08:00-14:00
+  @Test
+  void updateRejectsUnavailablePeriodOverlappingTrip() {
+    tripOnAa1234("T1");
+    Bus bus = service.get("AA1234");
+    bus.addUnavailablePeriod(new TimeWindow(DATE.atTime(13, 0), DATE.atTime(15, 0)));
+
+    assertThatThrownBy(() -> service.update(bus)).hasMessageContaining("trip T1");
+    assertThat(service.get("AA1234").getUnavailablePeriods()).isEmpty();
+  }
+
+  @Test
+  void updateAllowsUnavailablePeriodRightAfterTrip() {
+    tripOnAa1234("T1");
+    Bus bus = service.get("AA1234");
+    bus.addUnavailablePeriod(new TimeWindow(DATE.atTime(14, 0), DATE.atTime(16, 0)));
+
+    assertThat(service.update(bus).getUnavailablePeriods()).hasSize(1);
+  }
+
+  // Рейси T1 08:00-14:00 і T2 15:00-21:00; період між ними вільний, а довгий зачіпає обидва
+  @Test
+  void unavailablePeriodIsCheckedAgainstEveryActiveTrip() {
+    tripOnAa1234("T1");
+    f.tripService.create(f.trip("T2", LocalTime.of(15, 0)));
+    f.tripService.assignBus("T2", "AA1234");
+
+    Bus between = service.get("AA1234");
+    between.addUnavailablePeriod(new TimeWindow(DATE.atTime(14, 0), DATE.atTime(15, 0)));
+    assertThat(service.update(between).getUnavailablePeriods()).hasSize(1);
+
+    Bus wide = service.get("AA1234");
+    wide.addUnavailablePeriod(new TimeWindow(DATE.atTime(16, 0), DATE.atTime(17, 0)));
+    assertThatThrownBy(() -> service.update(wide)).hasMessageContaining("trip T2");
+
+    Bus both = service.get("AA1234");
+    both.addUnavailablePeriod(new TimeWindow(DATE.atTime(12, 0), DATE.atTime(16, 0)));
+    assertThatThrownBy(() -> service.update(both)).isInstanceOf(ValidationException.class);
+  }
+
   private void tripOnAa1234(String tripId) {
     f.tripService.create(f.trip(tripId, LocalTime.of(8, 0)));
     f.tripService.assignBus(tripId, "AA1234");

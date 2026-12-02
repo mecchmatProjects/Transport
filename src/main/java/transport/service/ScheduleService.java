@@ -32,8 +32,10 @@ import transport.repository.Repository;
 /** Шаблони розкладу на день, оптимізатор і автобуси в рейсах. */
 public class ScheduleService {
 
+  // 16 годин роботи автобуса за добу: на міжміських рейсах два водії. Маршрути data/ йдуть по
+  // 6-10 годин, тож з меншим лімітом автобус не встигає повернутись тим самим днем
   public static final ScheduleConstraints DEFAULT_CONSTRAINTS =
-      new ScheduleConstraints(Duration.ofMinutes(30), Duration.ofHours(10), 70);
+      new ScheduleConstraints(Duration.ofMinutes(30), Duration.ofHours(16), 70);
 
   private final Repository<Route, Integer> routes;
   private final Repository<Bus, String> buses;
