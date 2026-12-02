@@ -298,6 +298,7 @@ classDiagram
     schedule(LocalDate date) OptimizationResult
   }
   TicketService --> Repository
+  TicketService --> LuggageService : cancel скасовує багаж квитка
   LuggageService --> Repository
   ScheduleService --> TripService
   ScheduleService --> ScheduleOptimizer

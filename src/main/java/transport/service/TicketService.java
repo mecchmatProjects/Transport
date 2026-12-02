@@ -27,6 +27,7 @@ public class TicketService {
   private final Repository<Trip, String> trips;
   private final Repository<Bus, String> buses;
   private final TariffPolicy pricing;
+  private final LuggageService luggage;
   private final Clock clock;
 
   public TicketService(
@@ -34,11 +35,13 @@ public class TicketService {
       Repository<Trip, String> trips,
       Repository<Bus, String> buses,
       TariffPolicy pricing,
+      LuggageService luggage,
       Clock clock) {
     this.tickets = Objects.requireNonNull(tickets, "tickets");
     this.trips = Objects.requireNonNull(trips, "trips");
     this.buses = Objects.requireNonNull(buses, "buses");
     this.pricing = Objects.requireNonNull(pricing, "pricing");
+    this.luggage = Objects.requireNonNull(luggage, "luggage");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -46,8 +49,9 @@ public class TicketService {
       Repository<Ticket, String> tickets,
       Repository<Trip, String> trips,
       Repository<Bus, String> buses,
-      TariffPolicy pricing) {
-    this(tickets, trips, buses, pricing, Clock.systemDefaultZone());
+      TariffPolicy pricing,
+      LuggageService luggage) {
+    this(tickets, trips, buses, pricing, luggage, Clock.systemDefaultZone());
   }
 
   /** Продає квиток на перше місце, вільне на всіх ділянках поїздки. */
@@ -76,11 +80,13 @@ public class TicketService {
     return issue(leg, passenger, seatNumber);
   }
 
-  /** Скасовує квиток; повторне скасування кидає {@code InvalidStatusTransitionException}. */
+  /** Скасовує квиток з його багажем; якщо багаж уже в дорозі, нічого не змінює. */
   public Ticket cancel(String ticketNumber) {
     Ticket ticket = get(ticketNumber);
     ticket.cancel();
+    luggage.requireCancellableForTicket(ticketNumber);
     tickets.save(copyOf(ticket));
+    luggage.cancelForTicket(ticketNumber);
     return ticket;
   }
 
@@ -92,9 +98,11 @@ public class TicketService {
     return ticket;
   }
 
-  /** Скасовує всі активні квитки рейсу; повертає їх кількість. */
+  /** Скасовує всі активні квитки рейсу з їх багажем; повертає кількість квитків. */
   public int cancelAllForTrip(String tripId) {
     List<Ticket> active = tickets.findAll(t -> t.getTripId().equals(tripId) && t.isActive());
+    // Спершу перевірка всіх квитків, щоб не скасувати частину
+    active.forEach(t -> luggage.requireCancellableForTicket(t.getNumber()));
     active.forEach(t -> cancel(t.getNumber()));
     return active.size();
   }

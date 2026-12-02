@@ -67,8 +67,8 @@ final class LuggageDemo {
     TariffService tariffService = new TariffService(tariffs, cities, routes);
     var pricing = FallbackTariffPolicy.tableThenDistance(
         tariffService, AppConfig.load(dataDir).tariff());
-    tickets = new TicketService(ticketRepo, trips, buses, pricing);
     luggage = new LuggageService(luggageRepo, ticketRepo, trips, buses, pricing);
+    tickets = new TicketService(ticketRepo, trips, buses, pricing, luggage);
   }
 
   /** Повертає {@code true}, якщо всі випадки пройшли. */

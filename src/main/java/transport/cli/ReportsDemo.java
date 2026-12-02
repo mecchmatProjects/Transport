@@ -82,8 +82,8 @@ final class ReportsDemo {
     TripService tripService = new TripService(trips, routes, buses, ticketRepo, luggageRepo);
     var pricing = FallbackTariffPolicy.tableThenDistance(
         new TariffService(tariffs, cities, routes), AppConfig.load(dataDir).tariff());
-    TicketService tickets = new TicketService(ticketRepo, trips, buses, pricing);
     LuggageService luggage = new LuggageService(luggageRepo, ticketRepo, trips, buses, pricing);
+    TicketService tickets = new TicketService(ticketRepo, trips, buses, pricing, luggage);
 
     List<Bus> free = buses.findAll(b -> b.getStatus() == BusStatus.AVAILABLE);
     Trip first = trip(tripService, routes.getById(1), DAY_1, free.get(0));
