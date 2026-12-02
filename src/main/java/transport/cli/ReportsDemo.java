@@ -17,10 +17,12 @@ import transport.model.Route;
 import transport.model.Tariff;
 import transport.model.Ticket;
 import transport.model.Trip;
+import transport.model.TripStatus;
 import transport.repository.InMemoryRepository;
 import transport.repository.Repository;
 import transport.repository.TariffKey;
 import transport.repository.json.JsonStorage;
+import transport.reporting.BusReport;
 import transport.reporting.LuggageReport;
 import transport.reporting.ReportPeriod;
 import transport.reporting.SalesReport;
@@ -30,7 +32,10 @@ import transport.service.TicketService;
 import transport.service.TripService;
 import transport.service.tariff.FallbackTariffPolicy;
 
-/** Звіти продажів і багажу; якщо в даних продажів немає, спершу продає демо-рейси в пам'яті. */
+/**
+ * Звіти продажів, багажу й автобусів; якщо в даних продажів немає, спершу продає демо-рейси в
+ * пам'яті.
+ */
 final class ReportsDemo {
 
   static final LocalDate DAY_1 = LocalDate.of(2026, 12, 1);
@@ -64,6 +69,8 @@ final class ReportsDemo {
     out.print(new SalesReport(tickets, trips, period).render());
     out.println();
     out.print(new LuggageReport(luggage, trips, period).render());
+    out.println();
+    out.print(new BusReport(storage.buses(), trips, tickets, period).render());
   }
 
   private void sellDemo(JsonStorage storage, Repository<Trip, String> trips,
@@ -105,6 +112,10 @@ final class ReportsDemo {
     luggage.arrive(delivered.getId());
     luggage.deliver(delivered.getId());
     luggage.cancel(cancelled.getId());
+    Trip done = trips.getById(first.getId());
+    done.changeStatus(TripStatus.IN_PROGRESS);
+    done.changeStatus(TripStatus.COMPLETED);
+    trips.save(done);
   }
 
   private static Trip trip(TripService service, Route route, LocalDate date, Bus bus) {
