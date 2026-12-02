@@ -505,3 +505,166 @@ classDiagram
     render(title, columns, rows)$ String
   }
 ```
+
+## 5. Залежності пакетів
+
+Стрілка означає «імпортує»; діаграма зібрана з `import` у коді. Пакет `exception` імпортують усі, крім `optimization` і `util`, тому його стрілки не показано.
+
+```mermaid
+flowchart TB
+  cli --> service
+  cli --> reporting
+  cli --> optimization
+  cli --> repository
+  cli --> config
+  service --> optimization
+  service --> repository
+  service --> config
+  config --> repository
+  reporting --> repository
+  repository --> model
+  reporting --> model
+  service --> model
+  optimization --> model
+  model --> util
+```
+
+## 6. Статуси квитка, рейсу й багажу
+
+Переходи перевіряє `Transitional.transition`: недозволений, наприклад повторне скасування, кидає `InvalidStatusTransitionException`.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Квиток (TicketStatus)" as T {
+    [*] --> SOLD
+    SOLD --> CANCELLED : cancel
+    SOLD --> USED : markUsed
+  }
+```
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Рейс (TripStatus)" as R {
+    [*] --> SCHEDULED
+    SCHEDULED --> IN_PROGRESS
+    SCHEDULED --> CANCELLED : cancel
+    IN_PROGRESS --> COMPLETED
+  }
+```
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Багаж (LuggageStatus)" as L {
+    [*] --> REGISTERED
+    REGISTERED --> LOADED : load
+    REGISTERED --> CANCELLED : cancel
+    LOADED --> IN_TRANSIT : depart
+    LOADED --> CANCELLED : cancel
+    IN_TRANSIT --> ARRIVED : arrive
+    ARRIVED --> DELIVERED : deliver
+  }
+```
+
+Скасований квиток і багаж місця не займають. Використаний квиток і прибулий багаж займають, бо рейс ще може бути `SCHEDULED`.
+
+## 7. Завантаження JSON (`repository.json`)
+
+```mermaid
+classDiagram
+  direction LR
+
+  class JsonStorage {
+    <<final>>
+    -Path dataDir
+    open(Path dataDir)$ JsonStorage
+    openSkippingInvalid(Path dataDir)$ JsonStorage
+    loadErrors() List~LoadError~
+    flushAll()
+  }
+  class JsonRepository {
+    <<final>>
+    -Path file
+    -LoadResult loadResult
+    save(entity) T
+    deleteById(id) boolean
+    flush()
+  }
+  class JsonCodec {
+    <<final>>
+    -ObjectMapper mapper
+    withCities(Collection catalogue) JsonCodec
+    withRoutes(Collection catalogue) JsonCodec
+    readFile(Path file, TypeReference type) T
+    writeFile(Path file, T value, TypeReference type)
+  }
+  class LoadResult {
+    <<record>>
+    List~T~ items
+    List~LoadError~ errors
+  }
+  class LoadError {
+    <<record>>
+    String file
+    int record
+    String message
+  }
+  class TariffKey {
+    <<record>>
+    String fromCityId
+    String toCityId
+    Integer routeNumber
+  }
+
+  JsonStorage *-- "8" JsonRepository
+  JsonStorage ..> JsonCodec : creates
+  JsonRepository --> JsonCodec
+  JsonRepository --> LoadResult
+  LoadResult *-- "0..*" LoadError
+  JsonStorage ..> TariffKey : id of Tariff
+```
+
+| Що | Як |
+| --- | --- |
+| Порядок читання | міста → маршрути → рейси, далі автобуси, тарифи, шаблони, квитки, багаж. `JsonCodec.withCities` і `withRoutes` дають кодеку каталог, тож маршрут посилається на місто за id, а рейс на маршрут за номером |
+| Поганий запис | `openSkippingInvalid` відкидає його й кладе в `LoadResult.errors()` з файлом і номером запису (граничні випадки 1–3); `open` кидає `StorageException` |
+| Запис | `JsonRepository.save` і `deleteById` одразу пишуть файл через тимчасовий файл і атомарну заміну; якщо запис не вдався, пам'ять відкочується до стану файлу |
+
+## 8. Точка входу (`cli`)
+
+```mermaid
+classDiagram
+  class Main {
+    <<final>>
+    main(String[] args)$
+  }
+  class CaseResult {
+    <<record>>
+    int number
+    String title
+    String expected
+    String actual
+    boolean ok
+  }
+  class DemoScenario
+  class TicketDemo
+  class LuggageDemo
+  class ReportsDemo
+  class OptimizeDemo
+  class StorageDemo
+
+  Main ..> DemoScenario : demo
+  Main ..> TicketDemo : tickets-demo
+  Main ..> LuggageDemo : luggage-demo
+  Main ..> ReportsDemo : reports
+  Main ..> OptimizeDemo : optimize
+  Main ..> StorageDemo : storage-demo
+  DemoScenario ..> CaseResult
+  LuggageDemo ..> CaseResult
+  StorageDemo ..> CaseResult
+  StorageDemo ..> JsonStorage
+```
+
+Кожна команда CLI — окремий клас; `Main` лише розбирає аргументи, бізнес-логіки в ньому немає (§15).
