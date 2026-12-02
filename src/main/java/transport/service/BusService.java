@@ -56,13 +56,21 @@ public class BusService extends AbstractCrudService<Bus, String> {
     }
   }
 
-  // Менший автобус має вмістити вже продане на кожному активному рейсі
+  // Ремонт чи період недоступності не може припасти на рейс, з якого автобус не знято, а менший
+  // автобус має вмістити вже продане на кожному активному рейсі
   @Override
   protected void beforeUpdate(Bus existing, Bus updated) {
+    List<Trip> active =
+        trips.findAll(trip -> existing.getId().equals(trip.getBusId()) && isActive(trip));
+    for (Trip trip : active) {
+      if (!updated.isAvailableFor(trip.timeWindow())) {
+        throw new ValidationException("bus " + existing.getId() + " is assigned to trip "
+            + trip.getId() + " at " + trip.departure() + ", unassign it or cancel the trip first");
+      }
+    }
     if (updated.getSeats() < existing.getSeats()
         || updated.getLuggageCapacityKg() < existing.getLuggageCapacityKg()) {
-      trips.findAll(trip -> existing.getId().equals(trip.getBusId()) && isActive(trip))
-          .forEach(trip -> load.requireFits(trip, updated));
+      active.forEach(trip -> load.requireFits(trip, updated));
     }
   }
 

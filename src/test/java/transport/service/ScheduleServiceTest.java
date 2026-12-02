@@ -15,6 +15,7 @@ import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -354,6 +355,10 @@ class ScheduleServiceTest {
     assertThat(trips.findByDate(monday).stream().filter(Trip::hasBus))
         .hasSize(14 - result.metrics().unassigned());
     assertThat(JsonStorage.open(dir).trips().count()).isEqualTo(14);
+    // з лімітом 16 годин автобус робить кілька рейсів за день, а не один
+    assertThat(trips.findByDate(monday).stream().filter(Trip::hasBus)
+        .collect(Collectors.groupingBy(Trip::getBusId, Collectors.counting())))
+        .containsValue(2L);
   }
 
   private static void copySeedData(Path target) throws IOException {

@@ -27,7 +27,7 @@
 ./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="tickets-demo"
 ./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
 ./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="luggage-demo"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-11-02 2026-11-08"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-12-01 2026-12-02"
 ./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="optimize data 2026-11-30"
 
 # експерименти S1–S4 × {Greedy, Local Search}: [кількість seed] [файл CSV]
@@ -97,10 +97,11 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 | [`docs/edge-cases.md`](docs/edge-cases.md) | граничні випадки 1–13: очікувана поведінка, тест, дані |
 | [`docs/algorithms.md`](docs/algorithms.md) | Greedy, Local Search, нижня оцінка `LowerBound`, результати експериментів S1–S4 |
 | [`docs/experiments.csv`](docs/experiments.csv) | сирі результати: 4 розміри × 5 seed × {Reference, Greedy, LocalSearch} |
+| [`docs/uml.md`](docs/uml.md) | діаграми класів: модель, сервіси й сховище, оптимізація, винятки й звіти |
 
 ## Чек-лист мінімальних вимог (§20)
 
-Стан на 02.12.2026, `main` = `d4cd4c6`.
+Стан на 02.12.2026.
 
 | # | Вимога | Стан | Де |
 | --- | --- | --- | --- |
@@ -118,7 +119,7 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 | 12 | Алгоритм оптимізації розкладу | ✅ Greedy + Local Search, нижня оцінка | `LocalSearchOptimizer`, `LowerBound`, [`docs/algorithms.md`](docs/algorithms.md) |
 | 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–13 |
 | 14 | Збереження та завантаження даних | ✅ | `JsonStorage` |
-| 15 | Набір автоматизованих тестів | ✅ 343 тестові методи | `src/test/java` |
+| 15 | Набір автоматизованих тестів | ✅ 348 тестових методів | `src/test/java` |
 
 ## Як ми працюємо
 
