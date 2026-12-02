@@ -30,13 +30,21 @@ class ReportsDemoTest {
   }
 
   @Test
-  void seedDataGetDemoSalesAndBothReports() {
+  void seedDataGetDemoSalesLuggageAndBusReports() {
     String text = run(ReportPeriod.all());
 
     assertThat(text).contains("selling demo trips in memory");
-    assertThat(text).contains("== Sales, all dates ==", "== Luggage, all dates ==");
+    assertThat(text)
+        .contains("== Sales, all dates ==", "== Luggage, all dates ==", "== Buses, all dates ==");
     assertThat(text).containsPattern("(?m)^Total +6 +100\\.0 +1 +5 ");
     assertThat(text).containsPattern("(?m)^Shipment +2 +19\\.5 .* 1 +1 +1$");
+  }
+
+  @Test
+  void busReportCountsDemoTripsAndOneCompleted() {
+    String text = run(ReportPeriod.all());
+
+    assertThat(text).containsPattern("(?m)^Total +3 +1 +1290\\.0 ");
   }
 
   @Test

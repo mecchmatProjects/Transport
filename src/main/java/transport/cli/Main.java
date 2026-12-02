@@ -82,6 +82,6 @@ public final class Main {
     out.println("  tickets-demo [dataDir]   sell and cancel tickets on a demo trip");
     out.println("  demo [dataDir]           slice 1: edge cases 1-8 with a summary table");
     out.println("  luggage-demo [dataDir]   register and cancel luggage, cases 14-18 with a table");
-    out.println("  reports [dataDir] [from [to]]  sales and luggage reports by trip date");
+    out.println("  reports [dataDir] [from [to]]  sales, luggage and bus reports by trip date");
   }
 }
