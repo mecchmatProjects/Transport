@@ -14,18 +14,21 @@
 
 ## Запуск
 
+Встановлений Maven не потрібен: `mvnw` сам завантажує Maven 3.9.9 у `~/.m2`. Потрібна лише Java 21 (`java` у `PATH` або `JAVA_HOME`).
+У Windows PowerShell замість `./mvnw` пиши `.\mvnw.cmd`, а аргументи з `-D` бери в лапки: `.\mvnw.cmd -q compile exec:java "-Dexec.mainClass=transport.cli.Main" "-Dexec.args=demo"`.
+
 ```bash
 # збірка, усі тести, звіт покриття в target/site/jacoco/index.html
-mvn verify
+./mvnw verify
 
 # CLI: <команда> [тека з даними], за замовчуванням data/
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check"
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check data/edge/duplicates"
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="tickets-demo"
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="luggage-demo"
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-11-02 2026-11-08"
-mvn -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="optimize data 2026-11-30"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check data/edge/duplicates"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="tickets-demo"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="luggage-demo"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-11-02 2026-11-08"
+./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="optimize data 2026-11-30"
 
 # експерименти S1–S4 × {Greedy, Local Search}: [кількість seed] [файл CSV]
 scripts/run-experiments.sh 5 docs/experiments.csv
