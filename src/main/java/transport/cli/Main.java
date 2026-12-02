@@ -37,6 +37,7 @@ public final class Main {
           }
         }
         case "reports" -> new ReportsDemo(dataDir, out, period(args)).run();
+        case "optimize" -> new OptimizeDemo(dataDir, out, date(args)).run();
         default -> usage(out);
       }
     } catch (TransportException e) {
@@ -76,6 +77,18 @@ public final class Main {
     }
   }
 
+  // optimize [dataDir] [date]: без дати сьогоднішній день
+  static LocalDate date(String[] args) {
+    if (args.length <= 2) {
+      return LocalDate.now();
+    }
+    try {
+      return LocalDate.parse(args[2]);
+    } catch (DateTimeParseException e) {
+      throw new ValidationException("date must look like 2026-12-01: " + e.getParsedString());
+    }
+  }
+
   private static void usage(PrintStream out) {
     out.println("Usage:");
     out.println("  check [dataDir]          load data and list invalid records");
@@ -83,5 +96,6 @@ public final class Main {
     out.println("  demo [dataDir]           slice 1: edge cases 1-8 with a summary table");
     out.println("  luggage-demo [dataDir]   register and cancel luggage, cases 14-18 with a table");
     out.println("  reports [dataDir] [from [to]]  sales and luggage reports by trip date");
+    out.println("  optimize [dataDir] [date]      Greedy vs Local Search, schedule with buses");
   }
 }
