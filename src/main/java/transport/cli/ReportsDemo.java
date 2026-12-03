@@ -17,7 +17,6 @@ import transport.model.Route;
 import transport.model.Tariff;
 import transport.model.Ticket;
 import transport.model.Trip;
-import transport.model.TripStatus;
 import transport.repository.InMemoryRepository;
 import transport.repository.Repository;
 import transport.repository.TariffKey;
@@ -112,10 +111,8 @@ final class ReportsDemo {
     luggage.arrive(delivered.getId());
     luggage.deliver(delivered.getId());
     luggage.cancel(cancelled.getId());
-    Trip done = trips.getById(first.getId());
-    done.changeStatus(TripStatus.IN_PROGRESS);
-    done.changeStatus(TripStatus.COMPLETED);
-    trips.save(done);
+    tripService.start(first.getId());
+    tripService.complete(first.getId());
   }
 
   private static Trip trip(TripService service, Route route, LocalDate date, Bus bus) {

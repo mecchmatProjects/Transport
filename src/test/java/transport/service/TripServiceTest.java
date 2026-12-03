@@ -103,6 +103,46 @@ class TripServiceTest {
   }
 
   @Test
+  void startWithoutBusIsRejected() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+
+    assertThatThrownBy(() -> service.start("T1"))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("no bus");
+    assertThat(service.get("T1").getStatus()).isEqualTo(TripStatus.SCHEDULED);
+  }
+
+  @Test
+  void startThenCompleteIsStoredAndKeepsTheBus() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    service.assignBus("T1", "AA1234");
+
+    assertThat(service.start("T1").getStatus()).isEqualTo(TripStatus.IN_PROGRESS);
+    assertThat(f.trips.getById("T1").getStatus()).isEqualTo(TripStatus.IN_PROGRESS);
+    assertThat(service.complete("T1").getStatus()).isEqualTo(TripStatus.COMPLETED);
+    assertThat(f.trips.getById("T1").getStatus()).isEqualTo(TripStatus.COMPLETED);
+    assertThat(service.get("T1").getBusId()).isEqualTo("AA1234");
+  }
+
+  @Test
+  void wrongLifecycleStepsAreInvalidTransitions() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    service.assignBus("T1", "AA1234");
+
+    assertThatThrownBy(() -> service.complete("T1"))
+        .isInstanceOf(InvalidStatusTransitionException.class);
+    service.start("T1");
+    assertThatThrownBy(() -> service.start("T1"))
+        .isInstanceOf(InvalidStatusTransitionException.class);
+    assertThatThrownBy(() -> service.cancel("T1"))
+        .isInstanceOf(InvalidStatusTransitionException.class);
+    service.complete("T1");
+    assertThatThrownBy(() -> service.complete("T1"))
+        .isInstanceOf(InvalidStatusTransitionException.class);
+    assertThat(service.get("T1").getStatus()).isEqualTo(TripStatus.COMPLETED);
+  }
+
+  @Test
   void cancelCancelsSoldTicketsAndLuggageOfTheTrip() {
     service.create(f.trip("T1", LocalTime.of(8, 0)));
     service.create(f.trip("T2", LocalTime.of(13, 0)));
