@@ -31,8 +31,8 @@ class TicketServiceTest {
   private static final Instant NOW = Instant.parse("2026-09-01T10:00:00Z");
 
   private final ServiceFixture f = new ServiceFixture();
-  private final LuggageService luggage =
-      new LuggageService(f.luggage, f.tickets, f.trips, f.buses, new PerSegmentPrice());
+  private final LuggageService luggage = new LuggageService(f.luggage, f.tickets, f.trips,
+      f.buses, new PerSegmentPrice(), Clock.fixed(NOW, ZoneOffset.UTC));
   private final TicketService service = new TicketService(f.tickets, f.trips, f.buses,
       new PerSegmentPrice(), luggage, Clock.fixed(NOW, ZoneOffset.UTC));
 

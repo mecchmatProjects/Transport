@@ -2,8 +2,11 @@ package transport.cli;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +41,8 @@ final class LuggageDemo {
 
   private static final String TRIP_ID = "DEMO-1";
   private static final String BUS_ID = "DEMO-MINI";
+  // Демо продають на рейси 01.12 і 02.12, тому «зараз» зафіксовано до них
+  static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC);
   private static final Contact SENDER = new Contact("Olena Shevchuk", null);
   private static final Contact RECIPIENT = new Contact("Taras Bondar", "+380671234567");
 
@@ -67,8 +72,8 @@ final class LuggageDemo {
     TariffService tariffService = new TariffService(tariffs, cities, routes);
     var pricing = FallbackTariffPolicy.tableThenDistance(
         tariffService, AppConfig.load(dataDir).tariff());
-    luggage = new LuggageService(luggageRepo, ticketRepo, trips, buses, pricing);
-    tickets = new TicketService(ticketRepo, trips, buses, pricing, luggage);
+    luggage = new LuggageService(luggageRepo, ticketRepo, trips, buses, pricing, CLOCK);
+    tickets = new TicketService(ticketRepo, trips, buses, pricing, luggage, CLOCK);
   }
 
   /** Повертає {@code true}, якщо всі випадки пройшли. */

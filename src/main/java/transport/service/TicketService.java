@@ -165,6 +165,7 @@ public class TicketService {
       throw new ValidationException("trip " + tripId + " is " + trip.getStatus()
           + ", tickets are sold only for SCHEDULED trips");
     }
+    LuggageService.requireNotDeparted(trip, clock);
     if (!trip.hasBus()) {
       throw new ValidationException("trip " + tripId + " has no bus assigned");
     }
