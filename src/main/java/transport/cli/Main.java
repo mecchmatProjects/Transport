@@ -38,6 +38,11 @@ public final class Main {
         }
         case "reports" -> new ReportsDemo(dataDir, out, period(args)).run();
         case "optimize" -> new OptimizeDemo(dataDir, out, date(args)).run();
+        case "storage-demo" -> {
+          if (!new StorageDemo(dataDir, out).run()) {
+            System.exit(1);
+          }
+        }
         default -> usage(out);
       }
     } catch (TransportException e) {
@@ -97,5 +102,6 @@ public final class Main {
     out.println("  luggage-demo [dataDir]   register and cancel luggage, cases 14-18 with a table");
     out.println("  reports [dataDir] [from [to]]  sales, luggage and bus reports by trip date");
     out.println("  optimize [dataDir] [date]      Greedy vs Local Search, schedule with buses");
+    out.println("  storage-demo [dataDir]         save changes to a copy in target/ and read them back");
   }
 }

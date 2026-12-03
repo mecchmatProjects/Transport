@@ -63,6 +63,14 @@
           </execution>
         </executions>
       </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.1.0</version>
+        <configuration>
+          <mainClass>transport.cli.Main</mainClass>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
 </project>

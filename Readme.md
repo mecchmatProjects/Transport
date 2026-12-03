@@ -1,5 +1,7 @@
 # Transport
 
+[![CI](https://github.com/mecchmatProjects/Transport/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mecchmatProjects/Transport/actions/workflows/ci.yml)
+
 Семестровий проєкт з Java: інформаційна система міжміських автобусних перевезень із модулем оптимізації розкладу.
 Команда: Кирило Батрак ([@kyrylobatrak](https://github.com/kyrylobatrak)), Максим ([@mkrtmkm](https://github.com/mkrtmkm)).
 Умова завдання від викладача — нижче, у розділі [«Курсовий проєкт»](#курсовий-проєкт).
@@ -12,27 +14,29 @@
 | Тести | JUnit 5, AssertJ, покриття JaCoCo |
 | CI | GitHub Actions, `mvn -B verify` на кожен PR і push у `main` |
 
-## Запуск
+## Перевірка за 5 хвилин
 
-Встановлений Maven не потрібен: `mvnw` сам завантажує Maven 3.9.9 у `~/.m2`. Потрібна лише Java 21 (`java` у `PATH` або `JAVA_HOME`).
-У Windows PowerShell замість `./mvnw` пиши `.\mvnw.cmd`, а аргументи з `-D` бери в лапки: `.\mvnw.cmd -q compile exec:java "-Dexec.mainClass=transport.cli.Main" "-Dexec.args=demo"`.
+Потрібна лише Java 21: Maven ставити не треба, `mvnw` завантажить його сам. Команди запускаються з кореня репозиторію.
+У Windows замість `./mvnw` і `./run.sh` пишіть `.\mvnw.cmd` і `.\run.cmd`.
 
 ```bash
-# збірка, усі тести, звіт покриття в target/site/jacoco/index.html
-./mvnw verify
-
-# CLI: <команда> [тека з даними], за замовчуванням data/
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="check data/edge/duplicates"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="tickets-demo"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="demo"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="luggage-demo"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="reports data 2026-12-01 2026-12-02"
-./mvnw -q compile exec:java -Dexec.mainClass=transport.cli.Main -Dexec.args="optimize data 2026-11-30"
-
-# експерименти S1–S4 × {Greedy, Local Search}: [кількість seed] [файл CSV]
-scripts/run-experiments.sh 5 docs/experiments.csv
+./mvnw verify          # збірка, усі тести, покриття в target/site/jacoco/index.html
+./run.sh demo          # будь-яка команда CLI: ./run.sh <команда> [аргументи], дані за замовчуванням з data/
 ```
+
+| §20 | Що перевірити | Команда | Що побачите |
+| --- | --- | --- | --- |
+| 1–5 | Міста, маршрути, автобуси, тарифи | `./run.sh check` | `30 cities, 8 routes, 12 buses, 83 tariffs`, `No invalid records` |
+| 6, 9 | Продаж і скасування, посегментна місткість | `./run.sh demo` | випадки 1–8, `Result: 8/8 cases OK` |
+| 7, 9 | Багаж, місткість за вагою | `./run.sh luggage-demo` | випадки 14–18, `Result: 5/5 cases OK` |
+| 8 | Тарифи | `./run.sh tickets-demo` | ціни з `data/tariffs.json` (Rivne → Lutsk 180, Kyiv → Rivne 450 UAH), для пари без тарифу — за відстанню з `data/config.json`; змінюються без зміни коду |
+| 10 | Три звіти | `./run.sh reports data 2026-12-01 2026-12-02` | таблиці Sales, Luggage, Buses за демо-продажами |
+| 11–13 | Розклад, оптимізація, конфлікти | `./run.sh optimize data 2026-11-30` | Greedy проти Local Search: 12 з 14 рейсів на 9 автобусах, `Conflicts` = 0, рейси з автобусами |
+| 14 | Збереження й завантаження | `./run.sh storage-demo` | зміни записані в JSON і прочитані назад, `Result: 5/5 checks OK` |
+| — | Погані дані не валять програму | `./run.sh check data/edge/duplicates` | список відкинутих записів з номерами |
+| 15 | Тести | `./mvnw verify` | `BUILD SUCCESS`, звіт покриття |
+
+Експерименти S1–S4 × {Greedy, Local Search} перезапускаються так: `scripts/run-experiments.sh 5 docs/experiments.csv`.
 
 | Команда | Що робить | Граничні випадки |
 | --- | --- | --- |
@@ -42,6 +46,7 @@ scripts/run-experiments.sh 5 docs/experiments.csv
 | `luggage-demo [dataDir]` | Реєстрація й скасування багажу, вага по сегментах, підсумкова таблиця; код виходу 1, якщо щось не пройшло | 14–18 |
 | `reports [dataDir] [from [to]]` | Звіти продажів, багажу й автобусів за датою рейсу; без дат — за весь період, з однією датою — за цей день; у демо без продажів один рейс завершується, на реальних даних `Completed` = 0 | — |
 | `optimize [dataDir] [date]` | Розклад на дату: Greedy і Local Search, метрики, автобуси в рейсах; дані на диску не змінює | 12–13 |
+| `storage-demo [dataDir]` | Копіює JSON-файли в `target/storage-demo`, створює й видаляє місто та автобус через сервіси, після кожного кроку перечитує файли; код виходу 1, якщо щось не пройшло | — |
 
 ## Структура пакетів
 
@@ -62,7 +67,7 @@ src/main/java/transport/
 │                    ExperimentRunner, CityGraph
 ├── reporting/       Report, ReportPeriod, TextTable; SalesReport, LuggageReport, BusReport
 ├── util/            DistanceCalculator
-└── cli/             Main, DemoScenario, TicketDemo, LuggageDemo, ReportsDemo, OptimizeDemo
+└── cli/             Main, DemoScenario, TicketDemo, LuggageDemo, ReportsDemo, OptimizeDemo, StorageDemo
 
 scripts/run-experiments.sh   запуск ExperimentRunner, результат у CSV
 ```
@@ -97,7 +102,8 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 | [`docs/edge-cases.md`](docs/edge-cases.md) | граничні випадки 1–13: очікувана поведінка, тест, дані |
 | [`docs/algorithms.md`](docs/algorithms.md) | Greedy, Local Search, нижня оцінка `LowerBound`, результати експериментів S1–S4 |
 | [`docs/experiments.csv`](docs/experiments.csv) | сирі результати: 4 розміри × 5 seed × {Reference, Greedy, LocalSearch} |
-| [`docs/uml.md`](docs/uml.md) | діаграми класів: модель, сервіси й сховище, оптимізація, винятки й звіти |
+| [`docs/uml.md`](docs/uml.md) | діаграми класів: модель, сервіси й сховище, оптимізація, винятки й звіти, залежності пакетів, статуси, JSON, CLI |
+| [`docs/oop.md`](docs/oop.md) | вимоги §15 (ООП, generics, Stream API, файли, дата й час, тести) з посиланнями на код, патерни |
 
 ## Чек-лист мінімальних вимог (§20)
 
@@ -118,7 +124,7 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 | 11 | Побудова початкового розкладу | ✅ | `GreedyOptimizer`, `ScheduleService`, `optimize` |
 | 12 | Алгоритм оптимізації розкладу | ✅ Greedy + Local Search, нижня оцінка | `LocalSearchOptimizer`, `LowerBound`, [`docs/algorithms.md`](docs/algorithms.md) |
 | 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–13 |
-| 14 | Збереження та завантаження даних | ✅ | `JsonStorage` |
+| 14 | Збереження та завантаження даних | ✅ | `JsonStorage`, `JsonRepository`, `storage-demo` |
 | 15 | Набір автоматизованих тестів | ✅ 348 тестових методів | `src/test/java` |
 
 ## Як ми працюємо
