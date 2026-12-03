@@ -37,8 +37,8 @@ class LuggageServiceTest {
 
   private final ServiceFixture f = new ServiceFixture();
   private final TariffPolicy pricing = new PerKgPerSegmentPrice();
-  private final LuggageService service =
-      new LuggageService(f.luggage, f.tickets, f.trips, f.buses, pricing);
+  private final LuggageService service = new LuggageService(f.luggage, f.tickets, f.trips,
+      f.buses, pricing, Clock.fixed(NOW, ZoneOffset.UTC));
   private final TicketService tickets = new TicketService(f.tickets, f.trips, f.buses, pricing,
       service, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -272,7 +272,7 @@ class LuggageServiceTest {
   @Test
   void refusesWhenTariffIsUnknown() {
     LuggageService noPrice = new LuggageService(f.luggage, f.tickets, f.trips, f.buses,
-        new NoLuggagePrice());
+        new NoLuggagePrice(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     assertThatThrownBy(() -> noPrice.registerShipment("T1", "KYIV", "RIVNE", 5, 0.1, SENDER,
         RECIPIENT))

@@ -2,8 +2,11 @@ package transport.cli;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.function.Function;
 import transport.config.AppConfig;
@@ -17,7 +20,6 @@ import transport.model.Route;
 import transport.model.Tariff;
 import transport.model.Ticket;
 import transport.model.Trip;
-import transport.model.TripStatus;
 import transport.repository.InMemoryRepository;
 import transport.repository.Repository;
 import transport.repository.TariffKey;
@@ -40,6 +42,8 @@ final class ReportsDemo {
 
   static final LocalDate DAY_1 = LocalDate.of(2026, 12, 1);
   static final LocalDate DAY_2 = LocalDate.of(2026, 12, 2);
+  // Демо продають на рейси 01.12 і 02.12, тому «зараз» зафіксовано до них
+  static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC);
   private static final Contact SENDER = new Contact("Olena Shevchuk", null);
   private static final Contact RECIPIENT = new Contact("Taras Bondar", "+380671234567");
 
@@ -82,8 +86,9 @@ final class ReportsDemo {
     TripService tripService = new TripService(trips, routes, buses, ticketRepo, luggageRepo);
     var pricing = FallbackTariffPolicy.tableThenDistance(
         new TariffService(tariffs, cities, routes), AppConfig.load(dataDir).tariff());
-    LuggageService luggage = new LuggageService(luggageRepo, ticketRepo, trips, buses, pricing);
-    TicketService tickets = new TicketService(ticketRepo, trips, buses, pricing, luggage);
+    LuggageService luggage =
+        new LuggageService(luggageRepo, ticketRepo, trips, buses, pricing, CLOCK);
+    TicketService tickets = new TicketService(ticketRepo, trips, buses, pricing, luggage, CLOCK);
 
     List<Bus> free = buses.findAll(b -> b.getStatus() == BusStatus.AVAILABLE);
     Trip first = trip(tripService, routes.getById(1), DAY_1, free.get(0));
@@ -112,10 +117,8 @@ final class ReportsDemo {
     luggage.arrive(delivered.getId());
     luggage.deliver(delivered.getId());
     luggage.cancel(cancelled.getId());
-    Trip done = trips.getById(first.getId());
-    done.changeStatus(TripStatus.IN_PROGRESS);
-    done.changeStatus(TripStatus.COMPLETED);
-    trips.save(done);
+    tripService.start(first.getId());
+    tripService.complete(first.getId());
   }
 
   private static Trip trip(TripService service, Route route, LocalDate date, Bus bus) {

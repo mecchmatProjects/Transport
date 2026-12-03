@@ -65,6 +65,23 @@ public class TripService extends AbstractCrudService<Trip, String> {
     return store(trip);
   }
 
+  /** Рейс вирушає: SCHEDULED → IN_PROGRESS; без автобуса кидає {@code ValidationException}. */
+  public Trip start(String tripId) {
+    Trip trip = get(tripId);
+    if (!trip.hasBus()) {
+      throw new ValidationException("trip " + tripId + " has no bus assigned and cannot start");
+    }
+    trip.changeStatus(TripStatus.IN_PROGRESS);
+    return store(trip);
+  }
+
+  /** Рейс прибув: IN_PROGRESS → COMPLETED. */
+  public Trip complete(String tripId) {
+    Trip trip = get(tripId);
+    trip.changeStatus(TripStatus.COMPLETED);
+    return store(trip);
+  }
+
   /** Скасовує рейс з квитками й багажем; якщо посадка вже почалась, нічого не змінює. */
   public Trip cancel(String tripId) {
     Trip trip = get(tripId);
@@ -139,7 +156,7 @@ public class TripService extends AbstractCrudService<Trip, String> {
   @Override
   protected void beforeUpdate(Trip existing, Trip updated) {
     String id = existing.getId();
-    requireSame(id, "status", existing.getStatus(), updated.getStatus(), "cancel");
+    requireSame(id, "status", existing.getStatus(), updated.getStatus(), "start/complete/cancel");
     requireSame(id, "route", existing.getRoute().number(), updated.getRoute().number(), "create");
     requireSame(id, "bus", existing.getBusId(), updated.getBusId(), "assignBus/unassignBus");
     if (!existing.timeWindow().equals(updated.timeWindow())) {

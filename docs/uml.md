@@ -258,6 +258,8 @@ classDiagram
   class TripService {
     assignBus(tripId, busId) Trip
     unassignBus(tripId) Trip
+    start(tripId) Trip
+    complete(tripId) Trip
     cancel(tripId) Trip
     findByDate(LocalDate date) List~Trip~
   }
@@ -549,9 +551,9 @@ stateDiagram-v2
   direction LR
   state "Рейс (TripStatus)" as R {
     [*] --> SCHEDULED
-    SCHEDULED --> IN_PROGRESS
+    SCHEDULED --> IN_PROGRESS : start
     SCHEDULED --> CANCELLED : cancel
-    IN_PROGRESS --> COMPLETED
+    IN_PROGRESS --> COMPLETED : complete
   }
 ```
 

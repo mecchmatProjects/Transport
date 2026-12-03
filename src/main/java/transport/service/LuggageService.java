@@ -1,6 +1,8 @@
 package transport.service;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -33,6 +35,22 @@ public class LuggageService {
   private final Repository<Trip, String> trips;
   private final Repository<Bus, String> buses;
   private final TariffPolicy pricing;
+  private final Clock clock;
+
+  public LuggageService(
+      Repository<Luggage, String> luggage,
+      Repository<Ticket, String> tickets,
+      Repository<Trip, String> trips,
+      Repository<Bus, String> buses,
+      TariffPolicy pricing,
+      Clock clock) {
+    this.luggage = Objects.requireNonNull(luggage, "luggage");
+    this.tickets = Objects.requireNonNull(tickets, "tickets");
+    this.trips = Objects.requireNonNull(trips, "trips");
+    this.buses = Objects.requireNonNull(buses, "buses");
+    this.pricing = Objects.requireNonNull(pricing, "pricing");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
 
   public LuggageService(
       Repository<Luggage, String> luggage,
@@ -40,11 +58,7 @@ public class LuggageService {
       Repository<Trip, String> trips,
       Repository<Bus, String> buses,
       TariffPolicy pricing) {
-    this.luggage = Objects.requireNonNull(luggage, "luggage");
-    this.tickets = Objects.requireNonNull(tickets, "tickets");
-    this.trips = Objects.requireNonNull(trips, "trips");
-    this.buses = Objects.requireNonNull(buses, "buses");
-    this.pricing = Objects.requireNonNull(pricing, "pricing");
+    this(luggage, tickets, trips, buses, pricing, Clock.systemDefaultZone());
   }
 
   /** Реєструє багаж пасажира на відрізку його квитка. */
@@ -207,6 +221,7 @@ public class LuggageService {
       throw new ValidationException("trip " + tripId + " is " + trip.getStatus()
           + ", luggage is registered only for SCHEDULED trips");
     }
+    requireNotDeparted(trip, clock);
     if (!trip.hasBus()) {
       throw new ValidationException("trip " + tripId + " has no bus assigned");
     }
@@ -216,6 +231,14 @@ public class LuggageService {
     }
     int[] range = trip.getRoute().stopRange(fromCityId, toCityId);
     return new Leg(trip, buses.getById(trip.getBusId()), fromCityId, toCityId, range[0], range[1]);
+  }
+
+  // Відлік від відправлення з першої зупинки, як і правило «лише SCHEDULED»
+  static void requireNotDeparted(Trip trip, Clock clock) {
+    if (!LocalDateTime.now(clock).isBefore(trip.departure())) {
+      throw new ValidationException(
+          "trip " + trip.getId() + " departed at " + trip.departure() + ", sales are closed");
+    }
   }
 
   // Перевіряє кожну ділянку відрізка, бо автобус може бути повний лише на одній з них
