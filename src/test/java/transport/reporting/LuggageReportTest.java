@@ -43,7 +43,23 @@ class LuggageReportTest {
     assertThat(total.weightKg()).isEqualTo(12);
     assertThat(total.revenue()).isEqualByComparingTo("30");
     assertThat(total.cancelled()).isEqualTo(1);
-    assertThat(total.inTransit()).isEqualTo(0);
+    assertThat(total.inTransit()).isEqualTo(1);
+  }
+
+  // LOADED уже в автобусі, ARRIVED чекає видачі
+  @Test
+  void inTransitCountsLoadedButNotArrived() {
+    f.shipment("S1", "L1", 1, "1", LuggageStatus.REGISTERED);
+    f.shipment("S2", "L1", 1, "1", LuggageStatus.LOADED);
+    f.shipment("S3", "L1", 1, "1", LuggageStatus.IN_TRANSIT);
+    f.shipment("S4", "L1", 1, "1", LuggageStatus.ARRIVED);
+    f.shipment("S5", "L1", 1, "1", LuggageStatus.DELIVERED);
+
+    KindStats total = report(ReportPeriod.all()).total();
+
+    assertThat(total.inTransit()).isEqualTo(2);
+    assertThat(total.delivered()).isEqualTo(1);
+    assertThat(total.items()).isEqualTo(5);
   }
 
   @Test

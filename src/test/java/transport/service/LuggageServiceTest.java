@@ -23,6 +23,9 @@ import transport.model.Passenger;
 import transport.model.PassengerLuggage;
 import transport.model.Route;
 import transport.model.Shipment;
+import transport.model.TicketStatus;
+import transport.reporting.LuggageReport;
+import transport.reporting.ReportPeriod;
 import transport.service.tariff.TariffPolicy;
 
 class LuggageServiceTest {
@@ -34,10 +37,10 @@ class LuggageServiceTest {
 
   private final ServiceFixture f = new ServiceFixture();
   private final TariffPolicy pricing = new PerKgPerSegmentPrice();
-  private final TicketService tickets = new TicketService(f.tickets, f.trips, f.buses, pricing,
-      Clock.fixed(NOW, ZoneOffset.UTC));
   private final LuggageService service =
       new LuggageService(f.luggage, f.tickets, f.trips, f.buses, pricing);
+  private final TicketService tickets = new TicketService(f.tickets, f.trips, f.buses, pricing,
+      service, Clock.fixed(NOW, ZoneOffset.UTC));
 
   // Рейс T1 по маршруту 12 (Kyiv, Zhytomyr, Rivne, Lutsk), автобус на 100 кг багажу
   @BeforeEach
@@ -334,13 +337,77 @@ class LuggageServiceTest {
     assertThat(service.availableKg("T1", "KYIV", "RIVNE")).isEqualTo(10);
 
     tickets.cancel("T1-001");
-    assertThat(service.cancelForTicket("T1-001")).isEqualTo(1);
+    // Каскад зі скасування квитка вже скасував багаж
+    assertThat(service.cancelForTicket("T1-001")).isZero();
 
     assertThat(service.get("T1-L001").getStatus()).isEqualTo(LuggageStatus.CANCELLED);
     assertThat(service.availableKg("T1", "KYIV", "RIVNE")).isEqualTo(100);
     assertThat(service.loadBySegment("T1")).containsExactly(0.0, 0.0, 0.0);
     assertThatThrownBy(() -> service.load("T1-L001"))
         .isInstanceOf(InvalidStatusTransitionException.class);
+  }
+
+  @Test
+  void ticketCancelCancelsItsLuggageAndFreesCapacity() {
+    tickets.sell("T1", IVAN, "KYIV", "LUTSK");
+    service.registerPassengerLuggage("T1-001", 50, 0.2);
+    service.registerPassengerLuggage("T1-001", 10, 0.1);
+    service.load("T1-L002");
+    assertThat(service.loadBySegment("T1")).containsExactly(60.0, 60.0, 60.0);
+
+    tickets.cancel("T1-001");
+
+    assertThat(service.get("T1-L001").getStatus()).isEqualTo(LuggageStatus.CANCELLED);
+    assertThat(service.get("T1-L002").getStatus()).isEqualTo(LuggageStatus.CANCELLED);
+    assertThat(service.loadBySegment("T1")).containsExactly(0.0, 0.0, 0.0);
+    LuggageReport.KindStats total =
+        new LuggageReport(f.luggage, f.trips, ReportPeriod.all()).total();
+    assertThat(total.items()).isZero();
+    assertThat(total.revenue()).isEqualByComparingTo("0");
+    assertThat(total.cancelled()).isEqualTo(2);
+  }
+
+  @Test
+  void ticketWithLuggageInTransitIsNotCancelled() {
+    tickets.sell("T1", IVAN, "KYIV", "LUTSK");
+    service.registerPassengerLuggage("T1-001", 20, 0.1);
+    service.registerPassengerLuggage("T1-001", 10, 0.1);
+    service.load("T1-L002");
+    service.depart("T1-L002");
+
+    assertThatThrownBy(() -> tickets.cancel("T1-001"))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("T1-L002")
+        .hasMessageContaining("IN_TRANSIT");
+
+    assertThat(tickets.get("T1-001").getStatus()).isEqualTo(TicketStatus.SOLD);
+    assertThat(service.get("T1-L001").getStatus()).isEqualTo(LuggageStatus.REGISTERED);
+    assertThat(service.get("T1-L002").getStatus()).isEqualTo(LuggageStatus.IN_TRANSIT);
+  }
+
+  @Test
+  void cancelledLuggageDoesNotBlockTicketCancel() {
+    tickets.sell("T1", IVAN, "KYIV", "LUTSK");
+    service.registerPassengerLuggage("T1-001", 20, 0.1);
+    service.cancel("T1-L001");
+
+    assertThat(tickets.cancel("T1-001").getStatus()).isEqualTo(TicketStatus.CANCELLED);
+    assertThat(service.get("T1-L001").getStatus()).isEqualTo(LuggageStatus.CANCELLED);
+  }
+
+  @Test
+  void ticketCancelLeavesOtherLuggageOfTheTrip() {
+    tickets.sell("T1", IVAN, "KYIV", "RIVNE");
+    tickets.sell("T1", IVAN, "KYIV", "RIVNE");
+    service.registerPassengerLuggage("T1-001", 10, 0.1);
+    service.registerPassengerLuggage("T1-002", 10, 0.1);
+    shipment("KYIV", "RIVNE", 10);
+
+    tickets.cancel("T1-001");
+
+    assertThat(service.get("T1-L001").getStatus()).isEqualTo(LuggageStatus.CANCELLED);
+    assertThat(service.get("T1-L002").getStatus()).isEqualTo(LuggageStatus.REGISTERED);
+    assertThat(service.get("T1-S001").getStatus()).isEqualTo(LuggageStatus.REGISTERED);
   }
 
   @Test

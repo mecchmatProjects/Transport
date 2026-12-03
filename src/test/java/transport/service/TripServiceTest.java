@@ -15,12 +15,18 @@ import transport.exception.ValidationException;
 import transport.model.Bus;
 import transport.model.BusStatus;
 import transport.model.Contact;
+import transport.model.Luggage;
+import transport.model.LuggageStatus;
 import transport.model.Passenger;
 import transport.model.Route;
 import transport.model.Shipment;
 import transport.model.Ticket;
+import transport.model.TicketStatus;
 import transport.model.Trip;
 import transport.model.TripStatus;
+import transport.reporting.LuggageReport;
+import transport.reporting.ReportPeriod;
+import transport.reporting.SalesReport;
 
 class TripServiceTest {
 
@@ -94,6 +100,72 @@ class TripServiceTest {
         .isInstanceOf(InvalidStatusTransitionException.class);
     assertThatThrownBy(() -> service.assignBus("T1", "AA1234"))
         .isInstanceOf(ValidationException.class);
+  }
+
+  @Test
+  void cancelCancelsSoldTicketsAndLuggageOfTheTrip() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    service.create(f.trip("T2", LocalTime.of(13, 0)));
+    sellOn("TK1", "T1", "KYIV", "RIVNE", 1);
+    sellOn("TK2", "T1", "RIVNE", "LUTSK", 1);
+    sellOn("TK3", "T1", "KYIV", "LUTSK", 2);
+    f.tickets.getById("TK3").cancel();
+    sellOn("TK9", "T2", "KYIV", "LUTSK", 1);
+    shipmentOn("S1", "T1", "KYIV", "RIVNE", 10);
+    shipmentOn("S2", "T1", "KYIV", "LUTSK", 20);
+    f.luggage.getById("S2").load();
+    shipmentOn("S9", "T2", "KYIV", "LUTSK", 30);
+
+    service.cancel("T1");
+
+    assertThat(service.get("T1").getStatus()).isEqualTo(TripStatus.CANCELLED);
+    assertThat(f.tickets.findAll(t -> t.getTripId().equals("T1")))
+        .extracting(Ticket::getStatus).containsOnly(TicketStatus.CANCELLED);
+    assertThat(f.luggage.findAll(l -> l.getTripId().equals("T1")))
+        .extracting(Luggage::getStatus).containsOnly(LuggageStatus.CANCELLED);
+    assertThat(f.tickets.getById("TK9").getStatus()).isEqualTo(TicketStatus.SOLD);
+    assertThat(f.luggage.getById("S9").getStatus()).isEqualTo(LuggageStatus.REGISTERED);
+    ReportPeriod day = ReportPeriod.day(DATE);
+    SalesReport.RouteSales sales = new SalesReport(f.tickets, f.trips, day).total();
+    assertThat(sales.tickets()).isEqualTo(1);
+    assertThat(sales.revenue()).isEqualByComparingTo("100");
+    assertThat(new LuggageReport(f.luggage, f.trips, day).total().weightKg()).isEqualTo(30);
+  }
+
+  @Test
+  void tripWithUsedTicketIsNotCancelled() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    sellOn("TK1", "T1", "KYIV", "RIVNE", 1);
+    sellOn("TK2", "T1", "KYIV", "LUTSK", 2);
+    f.tickets.getById("TK1").markUsed();
+    shipmentOn("S1", "T1", "KYIV", "RIVNE", 10);
+
+    assertThatThrownBy(() -> service.cancel("T1"))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("TK1");
+
+    assertThat(service.get("T1").getStatus()).isEqualTo(TripStatus.SCHEDULED);
+    assertThat(f.tickets.getById("TK2").getStatus()).isEqualTo(TicketStatus.SOLD);
+    assertThat(f.luggage.getById("S1").getStatus()).isEqualTo(LuggageStatus.REGISTERED);
+  }
+
+  @Test
+  void tripWithLuggageInTransitIsNotCancelled() {
+    service.create(f.trip("T1", LocalTime.of(8, 0)));
+    sellOn("TK1", "T1", "KYIV", "RIVNE", 1);
+    shipmentOn("S1", "T1", "KYIV", "RIVNE", 10);
+    shipmentOn("S2", "T1", "KYIV", "LUTSK", 10);
+    f.luggage.getById("S2").load();
+    f.luggage.getById("S2").depart();
+
+    assertThatThrownBy(() -> service.cancel("T1"))
+        .isInstanceOf(ValidationException.class)
+        .hasMessageContaining("S2")
+        .hasMessageContaining("IN_TRANSIT");
+
+    assertThat(service.get("T1").getStatus()).isEqualTo(TripStatus.SCHEDULED);
+    assertThat(f.tickets.getById("TK1").getStatus()).isEqualTo(TicketStatus.SOLD);
+    assertThat(f.luggage.getById("S1").getStatus()).isEqualTo(LuggageStatus.REGISTERED);
   }
 
   @Test

@@ -19,7 +19,7 @@ public final class LuggageReport implements Report {
   public static final String PASSENGER = "Passenger luggage";
   public static final String SHIPMENT = "Shipment";
 
-  /** Вага й виручка без скасованого багажу; {@code items} теж без скасованого. */
+  /** Вага, виручка й items без скасованого; inTransit — уже в автобусі: LOADED і IN_TRANSIT. */
   public record KindStats(
       String kind,
       long items,
@@ -98,7 +98,7 @@ public final class LuggageReport implements Report {
         active.stream().mapToDouble(Luggage::getWeightKg).sum(),
         active.stream().map(Luggage::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add),
         count(items, LuggageStatus.DELIVERED),
-        count(items, LuggageStatus.IN_TRANSIT),
+        count(items, LuggageStatus.LOADED) + count(items, LuggageStatus.IN_TRANSIT),
         items.size() - active.size());
   }
 

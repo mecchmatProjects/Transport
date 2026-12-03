@@ -115,6 +115,24 @@ public class LuggageService {
     return cancellable.size();
   }
 
+  /** Кидає {@code ValidationException}, якщо частину багажу квитка вже не скасувати. */
+  void requireCancellableForTicket(String ticketNumber) {
+    Objects.requireNonNull(ticketNumber, "ticketNumber");
+    luggage.findAll(l -> l instanceof PassengerLuggage p
+            && p.getTicketNumber().equals(ticketNumber)
+            && isPastCancellation(l))
+        .stream().findFirst().ifPresent(l -> {
+          throw new ValidationException("ticket " + ticketNumber + " has luggage " + l.getId()
+              + " that is " + l.getStatus() + " and can no longer be cancelled");
+        });
+  }
+
+  // IN_TRANSIT, ARRIVED, DELIVERED: багаж уже поїхав, скасувати не можна; CANCELLED не заважає
+  static boolean isPastCancellation(Luggage item) {
+    return item.getStatus() != LuggageStatus.CANCELLED
+        && !item.getStatus().canTransitionTo(LuggageStatus.CANCELLED);
+  }
+
   /** Скасовує багаж квитка, який ще можна скасувати, і повертає його кількість. */
   public int cancelForTicket(String ticketNumber) {
     Objects.requireNonNull(ticketNumber, "ticketNumber");

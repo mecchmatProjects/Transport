@@ -9,8 +9,10 @@ import transport.exception.ScheduleConflictException;
 import transport.exception.ValidationException;
 import transport.model.Bus;
 import transport.model.Luggage;
+import transport.model.LuggageStatus;
 import transport.model.Route;
 import transport.model.Ticket;
+import transport.model.TicketStatus;
 import transport.model.Trip;
 import transport.model.TripStatus;
 import transport.repository.Repository;
@@ -63,10 +65,36 @@ public class TripService extends AbstractCrudService<Trip, String> {
     return store(trip);
   }
 
-  /** Скасовує рейс; квитки й багаж скасовують K3/K4. */
+  /** Скасовує рейс з квитками й багажем; якщо посадка вже почалась, нічого не змінює. */
   public Trip cancel(String tripId) {
     Trip trip = get(tripId);
     trip.changeStatus(TripStatus.CANCELLED);
+    List<Ticket> tripTickets = tickets.findAll(t -> t.getTripId().equals(tripId));
+    List<Luggage> tripLuggage = luggage.findAll(l -> l.getTripId().equals(tripId));
+    tripTickets.stream().filter(t -> t.getStatus() == TicketStatus.USED).findFirst()
+        .ifPresent(t -> {
+          throw new ValidationException("trip " + tripId + " has used ticket " + t.getNumber()
+              + ", it has already started");
+        });
+    tripLuggage.stream().filter(LuggageService::isPastCancellation).findFirst()
+        .ifPresent(l -> {
+          throw new ValidationException("trip " + tripId + " has luggage " + l.getId()
+              + " that is " + l.getStatus() + ", it has already started");
+        });
+    for (Ticket t : tripTickets) {
+      if (t.isActive()) {
+        Ticket cancelled = TicketService.copyOf(t);
+        cancelled.cancel();
+        tickets.save(cancelled);
+      }
+    }
+    for (Luggage l : tripLuggage) {
+      if (l.getStatus().canTransitionTo(LuggageStatus.CANCELLED)) {
+        Luggage cancelled = LuggageService.copyOf(l);
+        cancelled.cancel();
+        luggage.save(cancelled);
+      }
+    }
     return store(trip);
   }
 

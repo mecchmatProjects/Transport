@@ -25,6 +25,7 @@ import transport.repository.InMemoryRepository;
 import transport.repository.Repository;
 import transport.repository.TariffKey;
 import transport.repository.json.JsonStorage;
+import transport.service.LuggageService;
 import transport.service.TariffService;
 import transport.service.TicketService;
 import transport.service.TripService;
@@ -59,8 +60,10 @@ final class TicketDemo {
     tripService.assignBus(TRIP_ID, BUS_ID);
 
     TariffService tariffService = new TariffService(tariffs, cities, routes);
-    tickets = new TicketService(ticketRepo, trips, buses,
-        FallbackTariffPolicy.tableThenDistance(tariffService, AppConfig.load(dataDir).tariff()));
+    var pricing =
+        FallbackTariffPolicy.tableThenDistance(tariffService, AppConfig.load(dataDir).tariff());
+    tickets = new TicketService(ticketRepo, trips, buses, pricing,
+        new LuggageService(luggage, ticketRepo, trips, buses, pricing));
   }
 
   List<CaseResult> run() {
