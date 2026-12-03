@@ -107,7 +107,7 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 
 ## Чек-лист мінімальних вимог (§20)
 
-Стан на 02.12.2026.
+Стан на 03.12.2026, здача.
 
 | # | Вимога | Стан | Де |
 | --- | --- | --- | --- |
@@ -115,8 +115,8 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 | 2 | Не менше 5 маршрутів | ✅ 8 | `data/routes.json` |
 | 3 | Можливість створення до 30 маршрутів | ✅ | `RouteService`, `maxRoutes` у `config.json` |
 | 4 | Облік автобусів | ✅ | `BusService`, `Bus`, `BusStatus` |
-| 5 | Формування рейсів | ✅ | `TripService`, `ScheduleTemplate` |
-| 6 | Продаж та скасування квитків | ✅ | `TicketService`, випадки 4–8 |
+| 5 | Формування рейсів | ✅ | `TripService` (`start`, `complete`, `cancel`), `ScheduleTemplate` |
+| 6 | Продаж та скасування квитків | ✅ продаж закривається з відправленням; скасування квитка скасовує його багаж, скасування рейсу — квитки й багаж | `TicketService`, `TripService.cancel`, випадки 4–8 |
 | 7 | Облік багажу | ✅ | `LuggageService`, `luggage-demo` |
 | 8 | Тарифна система | ✅ | `TariffService`, `TariffPolicy` |
 | 9 | Контроль пасажирської та багажної місткості | ✅ посегментно | `TicketService`, `LuggageService`, `TripLoad` |
@@ -125,7 +125,16 @@ scripts/run-experiments.sh   запуск ExperimentRunner, результат �
 | 12 | Алгоритм оптимізації розкладу | ✅ Greedy + Local Search, нижня оцінка | `LocalSearchOptimizer`, `LowerBound`, [`docs/algorithms.md`](docs/algorithms.md) |
 | 13 | Перевірка відсутності конфліктів автобусів | ✅ | `ConflictChecker`, випадки 9–13 |
 | 14 | Збереження та завантаження даних | ✅ | `JsonStorage`, `JsonRepository`, `storage-demo` |
-| 15 | Набір автоматизованих тестів | ✅ 348 тестових методів | `src/test/java` |
+| 15 | Набір автоматизованих тестів | ✅ 379 тестових методів (367 `@Test`, 12 `@ParameterizedTest`) у 48 класах | `src/test/java`, CI на кожен PR |
+
+## Відомі обмеження
+
+| Що | Як зараз | Що далі |
+| --- | --- | --- |
+| Посилання між JSON-файлами | Перевіряються міста маршрутів і маршрут рейсу. Квиток на неіснуючий рейс, багаж на неіснуючий квиток чи автобус з невідомим депо завантажуються без помилки (приклад: `check data/edge/duplicates` показує квиток на рейс `T1`, якого немає) | Перевірка всіх посилань після завантаження з відкиданням битих записів у `LoadError` |
+| Квитки після рейсу | Після `complete` квитки лишаються `SOLD`, якщо їх не позначили `markUsed` | Позначати квитки `USED` при завершенні рейсу |
+| Розклад | Планується одна доба (`ScheduleService.schedule(date)`) | Кілька діб підряд без повернення в депо, див. [`docs/algorithms.md`](docs/algorithms.md) |
+| Алгоритми | Greedy і Local Search; Simulated Annealing (§21) не реалізовано | — |
 
 ## Як ми працюємо
 

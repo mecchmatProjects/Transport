@@ -31,7 +31,7 @@
 | | [`GreedyOptimizer`](../src/main/java/transport/optimization/GreedyOptimizer.java#L46), [`Repository.findAll(Predicate)`](../src/main/java/transport/repository/Repository.java) | `toMap`, `filter`, `sorted`, `toList` |
 | **`LocalDate`, `LocalTime`, `LocalDateTime`** | [`Trip`](../src/main/java/transport/model/Trip.java#L15-L16) | Дата рейсу `LocalDate` + час відправлення `LocalTime` → `departure()`/`arrival()` як `LocalDateTime` |
 | | [`Ticket.soldAt`](../src/main/java/transport/model/Ticket.java#L16), [`TimeWindow`](../src/main/java/transport/model/TimeWindow.java), [`ReportPeriod`](../src/main/java/transport/reporting/ReportPeriod.java) | Час продажу; вікна недоступності автобуса; період звіту |
-| | `Duration`, `DayOfWeek`, `Clock` | Час ділянок маршруту, дні курсування шаблону. `Clock` у [`TicketService`](../src/main/java/transport/service/TicketService.java) підмінюється в тестах |
+| | `Duration`, `DayOfWeek`, `Clock` | Час ділянок маршруту, дні курсування шаблону. `Clock` у [`TicketService`](../src/main/java/transport/service/TicketService.java) і [`LuggageService`](../src/main/java/transport/service/LuggageService.java) закриває продаж у момент відправлення; у тестах і демо годинник фіксований |
 | | рейс через північ | Граничний випадок 9: тривалість і конфлікти рахуються правильно |
 | **Unit testing** | `src/test/java`, кількість — у README, §20 п.15 | JUnit 5 + AssertJ. `@ParameterizedTest` (5 класів), `@TempDir` для файлових тестів (9 класів). Граничні випадки 1–13 ([`edge-cases.md`](edge-cases.md)) і 14–18 (`luggage-demo`) мають тести |
 | | CI | GitHub Actions запускає `mvn -B verify` на кожен PR; JaCoCo рахує покриття (`target/site/jacoco/index.html`) |
